@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ServerForge Studio — Hệ Thống Mô Phỏng & Quản Lý Cấu Hình Phần Cứng Server</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#080c14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Enterprise Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #080c14; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* CAD Blueprint Grid */
+        .cad-grid {
+            background-color: #080c14;
+            background-image: 
+                linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+                linear-gradient(to right, rgba(6, 182, 212, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(6, 182, 212, 0.06) 1px, transparent 1px);
+            background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+        }
+
+        /* Fan Spin Animation */
+        @keyframes spinFan {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .fan-rotor {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: spinFan 2s linear infinite;
+        }
+
+        /* Status LED Blink */
+        @keyframes ledPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+        .led-blink { animation: ledPulse 1.6s ease-in-out infinite; }
+        .led-fast { animation: ledPulse 0.45s ease-in-out infinite; }
+
+        /* Interactive SVG Hardware Element */
+        .hw-part {
+            cursor: pointer;
+            transition: filter 0.15s ease, opacity 0.15s ease;
+        }
+        .hw-part:hover {
+            filter: brightness(1.25) drop-shadow(0 0 6px rgba(34, 211, 238, 0.65));
+        }
+
+        /* Section Highlight Pulse in Modal */
+        @keyframes sectionFlash {
+            0% { box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.9); background-color: rgba(8, 145, 178, 0.15); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+        }
+        .section-highlight {
+            animation: sectionFlash 1.4s ease-out;
+        }
+
+        /* Toast Transition */
+        .toast-enter { transform: translateY(100%); opacity: 0; }
+        .toast-active { transform: translateY(0); opacity: 1; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 min-h-screen flex flex-col">
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 px-4 py-2.5">
+        <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-emerald-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <!-- Inline SVG Server Rack Icon -->
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="2" y="3" width="20" height="6" rx="1.5"/>
+                        <rect x="2" y="15" width="20" height="6" rx="1.5"/>
+                        <circle cx="6" cy="6" r="1" fill="currentColor"/>
+                        <circle cx="6" cy="18" r="1" fill="currentColor"/>
+                        <line x1="10" y1="6" x2="18" y2="6"/>
+                        <line x1="10" y1="18" x2="18" y2="18"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">ServerForge <span class="text-cyan-400">Studio</span></h1>
+                        <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/25">ENTERPRISE CAD v3.0</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden md:block">Hệ Thống Mô Phỏng Phần Cứng & Quản Lý Cấu Hình Hạ Tầng Server</p>
+                </div>
+            </div>
+
+            <!-- Global Toolbar -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="openConfigModal('create')" class="flex items-center gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-lg shadow-lg shadow-cyan-500/20 transition active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    <span>Tạo Server Mới</span>
+                </button>
+
+                <button onclick="exportJSON()" title="Xuất toàn bộ cấu hình ra tệp JSON" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-700 transition">
+                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                    <span class="hidden sm:inline">Xuất JSON</span>
+                </button>
+
+                <label title="Nhập cấu hình từ tệp JSON" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-slate-700 transition cursor-pointer">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+                    <span class="hidden sm:inline">Nhập JSON</span>
+                    <input type="file" id="importJsonInput" accept=".json" onchange="importJSON(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN 2-PANE WORKSPACE (Sidebar Left + Main Simulator & Specs Right) -->
+    <main class="flex-1 max-w-[1920px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- LEFT SIDEBAR: SAVED SERVERS INVENTORY (3 Cols on lg) -->
+        <aside class="lg:col-span-3 bg-slate-900/90 border border-slate-800 rounded-xl flex flex-col lg:h-[calc(100vh-5.5rem)] overflow-hidden shadow-xl">
+            <div class="p-3.5 border-b border-slate-800 bg-slate-900 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                        Danh Sách Server (<span id="serverCountBadge">0</span>)
+                    </h2>
+                    <button onclick="confirmResetDefaults()" title="Khôi phục 3 cấu hình mẫu chuẩn" class="text-[11px] text-slate-400 hover:text-amber-400 transition">
+                        Khôi phục mẫu
+                    </button>
+                </div>
+
+                <!-- Search Box -->
+                <div class="relative">
+                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                    <input type="text" id="searchServerInput" oninput="renderSidebarList()" placeholder="Tìm tên server, vai trò, CPU..." class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition">
+                </div>
+
+                <!-- Form Factor Filters -->
+                <div class="flex items-center gap-1 overflow-x-auto pb-0.5">
+                    <button onclick="setFilterFF('ALL')" data-ff="ALL" class="ff-filter active px-2 py-1 rounded text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">Tất cả</button>
+                    <button onclick="setFilterFF('1U')" data-ff="1U" class="ff-filter px-2 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent transition">1U</button>
+                    <button onclick="setFilterFF('2U')" data-ff="2U" class="ff-filter px-2 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent transition">2U</button>
+                    <button onclick="setFilterFF('4U')" data-ff="4U" class="ff-filter px-2 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent transition">4U</button>
+                    <button onclick="setFilterFF('Tower')" data-ff="Tower" class="ff-filter px-2 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent transition">Tower</button>
+                </div>
+            </div>
+
+            <!-- Server Cards List -->
+            <div id="sidebarServerList" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+                <!-- Rendered by JS -->
+            </div>
+        </aside>
+
+        <!-- RIGHT MAIN AREA: INTERACTIVE CAD SIMULATOR + TELEMETRY & BOM (9 Cols on lg) -->
+        <section class="lg:col-span-9 flex flex-col gap-4 lg:h-[calc(100vh-5.5rem)] lg:overflow-y-auto pr-0.5">
+
+            <!-- TOP CARD: INTERACTIVE 3-VIEW HARDWARE CAD SIMULATOR -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
+                <!-- Simulator Header & Action Controls -->
+                <div class="p-3 sm:px-4 border-b border-slate-800 bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/70 shrink-0"></span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h2 id="mainServerName" class="text-sm sm:text-base font-bold text-white truncate">PVE-CLUSTER-01</h2>
+                                <span id="mainFormFactorBadge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">2U RACK</span>
+                            </div>
+                            <p id="mainServerSub" class="text-xs text-slate-400 truncate">Virtualization / Proxmox / ESXi • Asset: DC-R02-U14</p>
+                        </div>
+                    </div>
+
+                    <!-- 3 Camera View Switcher -->
+                    <div class="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        <button onclick="switchMainSimView('front')" id="viewBtn-front" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">
+                            1. Mặt Trước (Drive Bays)
+                        </button>
+                        <button onclick="switchMainSimView('internal')" id="viewBtn-internal" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-slate-950 shadow transition">
+                            2. Bên Trong Khung Máy
+                        </button>
+                        <button onclick="switchMainSimView('rear')" id="viewBtn-rear" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">
+                            3. Mặt Sau (Rear I/O &amp; PSU)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SVG CAD Viewport -->
+                <div class="relative cad-grid p-3 sm:p-5 flex items-center justify-center min-h-[330px] sm:min-h-[370px] overflow-x-auto">
+                    <div class="absolute top-2.5 left-3.5 pointer-events-none text-[10px] font-mono text-slate-500 flex items-center gap-2">
+                        <span>CAD BLUEPRINT</span>
+                        <span>•</span>
+                        <span id="mainCadViewLabel" class="text-cyan-400/80">TOP-DOWN INTERNAL CHASSIS</span>
+                    </div>
+                    <div class="absolute top-2.5 right-3.5 pointer-events-none text-[10px] font-mono text-slate-400 hidden sm:block">
+                        Di chuột để xem thông số • Bấm vào linh kiện để chỉnh sửa nhanh
+                    </div>
+
+                    <!-- Dynamic SVG Container -->
+                    <div id="mainSvgViewport" class="w-full max-w-4xl flex items-center justify-center">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Compatibility Status Bar -->
+                <div id="mainWarningBanner" class="hidden px-4 py-2 bg-amber-500/10 border-t border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
+                    <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    <div id="mainWarningList" class="space-y-0.5"></div>
+                </div>
+
+                <!-- Quick Action Bar -->
+                <div class="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs text-slate-400 flex items-center gap-2">
+                        <span class="font-mono text-slate-500">Ghi chú:</span>
+                        <span id="mainServerNotes" class="text-slate-300 truncate max-w-md">—</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openConfigModal('edit')" class="flex items-center gap-1.5 bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            <span>Chỉnh sửa toàn bộ cấu hình</span>
+                        </button>
+                        <button onclick="cloneActiveServer()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                            <span>Nhân bản server</span>
+                        </button>
+                        <button onclick="copyActiveBOM()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                            <span>Sao chép BOM</span>
+                        </button>
+                        <button onclick="confirmDeleteActiveServer()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-rose-600/20 text-rose-400 border border-slate-700 hover:border-rose-500/40 px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                            <span>Xoá server</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MIDDLE ROW: 6 TECHNICAL TELEMETRY KPI CARDS -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">CPU Compute</div>
+                    <div id="kpiCpu" class="font-mono text-sm sm:text-base font-bold text-white mt-0.5">64C / 128T</div>
+                    <div id="kpiCpuSub" class="text-[11px] text-cyan-400 truncate mt-0.5">2x Xeon Gold 6430</div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Bộ Nhớ ECC RAM</div>
+                    <div id="kpiRam" class="font-mono text-sm sm:text-base font-bold text-emerald-400 mt-0.5">512 GB</div>
+                    <div id="kpiRamSub" class="text-[11px] text-slate-400 truncate mt-0.5">8 / 24 khe DIMM</div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Lưu Trữ (Raw / Usable)</div>
+                    <div id="kpiStorage" class="font-mono text-sm sm:text-base font-bold text-purple-400 mt-0.5">11.5 / 9.6 TB</div>
+                    <div id="kpiStorageSub" class="text-[11px] text-slate-400 truncate mt-0.5">6 / 12 khay ổ cứng</div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Mạng &amp; Băng Thông</div>
+                    <div id="kpiNetwork" class="font-mono text-sm sm:text-base font-bold text-sky-400 mt-0.5">52 Gbps</div>
+                    <div id="kpiNetworkSub" class="text-[11px] text-slate-400 truncate mt-0.5">4 cổng mạng + IPMI</div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Công Suất &amp; Nguồn PSU</div>
+                    <div id="kpiPower" class="font-mono text-sm sm:text-base font-bold text-amber-400 mt-0.5">730W / 2200W</div>
+                    <div id="kpiPowerSub" class="text-[11px] text-emerald-400 truncate mt-0.5">Dự phòng N+1 (66%)</div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400">Dự Toán Chi Phí</div>
+                    <div id="kpiCost" class="font-mono text-sm sm:text-base font-bold text-white mt-0.5 truncate">165.400.000 ₫</div>
+                    <div id="kpiCostSub" class="text-[11px] text-slate-400 truncate mt-0.5">Giá tham khảo Enterprise</div>
+                </div>
+            </div>
+
+            <!-- BOTTOM CARD: DETAILED BILL OF MATERIALS (BOM) TABLE -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
+                <div class="px-4 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
+                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-200">
+                        Bảng Danh Sách Linh Kiện Chi Tiết (Bill of Materials)
+                    </h3>
+                    <span id="bomRowCount" class="text-xs font-mono text-slate-400">0 hạng mục</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-950/80 text-slate-400 border-b border-slate-800 text-[11px] uppercase font-mono">
+                                <th class="py-2.5 px-4">Nhóm</th>
+                                <th class="py-2.5 px-4">Tên Linh Kiện / Cấu Hình</th>
+                                <th class="py-2.5 px-4">Thông Số Kỹ Thuật</th>
+                                <th class="py-2.5 px-3 text-center">SL</th>
+                                <th class="py-2.5 px-3 text-right">Công Suất</th>
+                                <th class="py-2.5 px-4 text-right">Thành Tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mainBomTableBody" class="divide-y divide-slate-800/70">
+                            <!-- Rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ==========================================================================
+         FULL-SCREEN 2-COLUMN SERVER CONFIGURATION MODAL (CREATE & EDIT)
+         ========================================================================== -->
+    <div id="configModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700/90 rounded-2xl w-full max-w-[1560px] h-[95vh] flex flex-col overflow-hidden shadow-2xl">
+            
+            <!-- Modal Header -->
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-mono font-bold text-sm">
+                        CAD
+                    </div>
+                    <div>
+                        <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-white">Khởi Tạo Cấu Hình Server Mới</h2>
+                        <p class="text-xs text-slate-400">Chọn thông số phần cứng bên trái — Mô hình CAD &amp; kiểm tra tương thích cập nhật trực tiếp bên phải</p>
+                    </div>
+                </div>
+                <button onclick="closeConfigModal()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Modal 2-Column Body -->
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+                
+                <!-- LEFT COLUMN: STRUCTURED HARDWARE FORM (6 Cols) -->
+                <div id="modalFormScrollArea" class="lg:col-span-6 overflow-y-auto p-4 sm:p-5 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-800">
+                    
+                    <!-- A. THÔNG TIN CHUNG -->
+                    <div id="sec-general" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/15 text-cyan-400 flex items-center justify-center font-mono text-[11px]">A</span>
+                            Thông Tin Chung &amp; Định Danh
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Tên Server / Hostname *</label>
+                                <input type="text" id="fName" oninput="onModalFormChange()" placeholder="VD: PVE-NODE-01" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Vai trò hệ thống (Role)</label>
+                                <select id="fRole" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    <option value="Virtualization / Proxmox / ESXi">Virtualization / Proxmox / ESXi</option>
+                                    <option value="Database Server (SQL / Oracle / PostgreSQL)">Database Server (SQL / Oracle / PostgreSQL)</option>
+                                    <option value="Storage NAS / TrueNAS / Ceph OSD">Storage NAS / TrueNAS / Ceph OSD</option>
+                                    <option value="AI / GPU Compute Node">AI / GPU Compute Node</option>
+                                    <option value="Web / App / Kubernetes Worker">Web / App / Kubernetes Worker</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Asset Tag / Vị trí Rack</label>
+                                <input type="text" id="fAssetTag" oninput="onModalFormChange()" placeholder="VD: DC-R02-U14 / IP: 10.20.1.15" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Ghi chú triển khai</label>
+                                <input type="text" id="fNotes" oninput="onModalFormChange()" placeholder="VD: Cụm HA Production, VLAN 20..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- B. CHASSIS & MAINBOARD -->
+                    <div id="sec-chassis" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/15 text-cyan-400 flex items-center justify-center font-mono text-[11px]">B</span>
+                            Chassis &amp; Mainboard Platform
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Form Factor Chassis</label>
+                                <select id="fFormFactor" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    <option value="1U">1U Rackmount (8 khay, 16 RAM, 2 PCIe)</option>
+                                    <option value="2U">2U Rackmount (12 khay, 24 RAM, 4 PCIe)</option>
+                                    <option value="4U">4U Rackmount / GPU (24 khay, 32 RAM, 6 PCIe)</option>
+                                    <option value="Tower">Tower Server (8 khay, 8 RAM, 3 PCIe)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Mainboard Platform</label>
+                                <select id="fPlatform" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    <option value="Dual Socket LGA4677">Dual Socket LGA4677 (Intel Xeon Gen 4/5)</option>
+                                    <option value="Dual Socket SP5">Dual Socket SP5 (AMD EPYC 9004)</option>
+                                    <option value="Dual Socket LGA4189">Dual Socket LGA4189 (Intel Xeon Gen 3)</option>
+                                    <option value="Single Socket LGA1700 / AM5">Single Socket LGA1700 / AM5 (Entry Server)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- C. CPU (VI XỬ LÝ) -->
+                    <div id="sec-cpu" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/15 text-cyan-400 flex items-center justify-center font-mono text-[11px]">C</span>
+                            CPU (Vi Xử Lý)
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs text-slate-400 mb-1">Dòng vi xử lý (CPU Model)</label>
+                                <select id="fCpuModel" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Số lượng CPU</label>
+                                <select id="fCpuCount" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-cyan-500">
+                                    <option value="1">1 CPU (Single)</option>
+                                    <option value="2">2 CPU (Dual Socket)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- D. RAM (BỘ NHỚ ECC) -->
+                    <div id="sec-ram" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-mono text-[11px]">D</span>
+                                RAM (Bộ Nhớ ECC)
+                            </h3>
+                            <span id="fRamSlotStatus" class="text-xs font-mono text-emerald-400">Đã dùng: 8 / 24 khe RAM khả dụng</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs text-slate-400 mb-1">Dung lượng &amp; chuẩn mỗi thanh</label>
+                                <select id="fRamModel" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Số lượng thanh RAM</label>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="adjustFormRam(-2)" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold text-white">-2</button>
+                                    <input type="number" id="fRamQty" min="1" max="32" oninput="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-center text-xs sm:text-sm font-mono font-bold text-white focus:outline-none focus:border-emerald-500">
+                                    <button type="button" onclick="adjustFormRam(2)" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold text-white">+2</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- E. STORAGE / DISKS (NHIỀU NHÓM Ổ CỨNG + RAID) -->
+                    <div id="sec-storage" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded bg-purple-500/15 text-purple-400 flex items-center justify-center font-mono text-[11px]">E</span>
+                                Storage / Disks &amp; Cấu Hình RAID
+                            </h3>
+                            <div class="flex items-center gap-2">
+                                <span id="fBayStatus" class="text-xs font-mono text-purple-300">Khay: 0 / 12</span>
+                                <button type="button" onclick="addFormDiskGroup()" class="px-2.5 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 text-xs font-medium transition">
+                                    + Thêm nhóm ổ
+                                </button>
+                            </div>
+                        </div>
+                        <div id="fDiskGroupsContainer" class="space-y-2.5">
+                            <!-- Dynamic Disk Group Rows -->
+                        </div>
+                    </div>
+
+                    <!-- F. NETWORK CARDS / NIC -->
+                    <div id="sec-nic" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded bg-sky-500/15 text-sky-400 flex items-center justify-center font-mono text-[11px]">F</span>
+                                Network Cards / NIC &amp; Quản Trị IPMI
+                            </h3>
+                            <div class="flex items-center gap-2">
+                                <span id="fNetSummary" class="text-xs font-mono text-sky-300">0 Gbps</span>
+                                <button type="button" onclick="addFormNicItem()" class="px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/40 text-xs font-medium transition">
+                                    + Thêm card mạng
+                                </button>
+                            </div>
+                        </div>
+                        <div id="fNicsContainer" class="space-y-2">
+                            <!-- Dynamic NIC Rows -->
+                        </div>
+                    </div>
+
+                    <!-- G. RAID CONTROLLER & GPU / ACCELERATOR -->
+                    <div id="sec-pcie" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-amber-500/15 text-amber-400 flex items-center justify-center font-mono text-[11px]">G</span>
+                            Storage Controller (RAID/HBA) &amp; GPU Mở Rộng
+                        </h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Storage Controller (RAID / HBA)</label>
+                                <select id="fRaidController" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs text-slate-400 mb-1">GPU / AI Accelerator</label>
+                                    <select id="fGpuModel" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500">
+                                        <!-- Populated by JS -->
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Số lượng GPU</label>
+                                    <input type="number" id="fGpuQty" min="0" max="8" oninput="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-amber-500">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- H. PSU (BỘ NGUỒN) -->
+                    <div id="sec-psu" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 transition">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-rose-500/15 text-rose-400 flex items-center justify-center font-mono text-[11px]">H</span>
+                            PSU (Bộ Nguồn &amp; Chế Độ Dự Phòng)
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Công suất mỗi module nguồn</label>
+                                <select id="fPsuModel" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-500">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Chế độ nguồn (Redundancy)</label>
+                                <select id="fPsuCount" onchange="onModalFormChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-500">
+                                    <option value="2">1+1 Redundant (2 PSU Dự phòng N+1)</option>
+                                    <option value="1">Single PSU (1 PSU Không dự phòng)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- RIGHT COLUMN: LIVE CAD PREVIEW & COMPATIBILITY VALIDATOR (6 Cols) -->
+                <div class="lg:col-span-6 bg-slate-950 flex flex-col overflow-y-auto p-4 sm:p-5 space-y-4">
+                    
+                    <!-- Live Preview Camera Switcher -->
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                            Live Preview Mô Hình Phần Cứng
+                        </span>
+                        <div class="flex bg-slate-900 p-1 rounded-lg border border-slate-800 text-[11px]">
+                            <button type="button" onclick="switchModalSimView('front')" id="modalViewBtn-front" class="px-2.5 py-1 rounded text-slate-400 hover:text-white transition">Mặt Trước</button>
+                            <button type="button" onclick="switchModalSimView('internal')" id="modalViewBtn-internal" class="px-2.5 py-1 rounded bg-cyan-600 text-slate-950 font-bold transition">Bên Trong</button>
+                            <button type="button" onclick="switchModalSimView('rear')" id="modalViewBtn-rear" class="px-2.5 py-1 rounded text-slate-400 hover:text-white transition">Mặt Sau</button>
+                        </div>
+                    </div>
+
+                    <!-- Live SVG Container -->
+                    <div class="cad-grid border border-slate-800 rounded-xl p-3 sm:p-4 flex items-center justify-center min-h-[290px] sm:min-h-[330px]">
+                        <div id="modalSvgViewport" class="w-full flex items-center justify-center">
+                            <!-- Live SVG rendered here -->
+                        </div>
+                    </div>
+
+                    <!-- Live Telemetry Summary Grid -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <span class="text-slate-400 text-[11px] block">Tổng CPU Compute</span>
+                            <span id="mLiveCpu" class="font-mono font-bold text-white text-sm">0C / 0T</span>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <span class="text-slate-400 text-[11px] block">Bộ Nhớ ECC RAM</span>
+                            <span id="mLiveRam" class="font-mono font-bold text-emerald-400 text-sm">0 GB</span>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <span class="text-slate-400 text-[11px] block">Storage (Raw / Usable)</span>
+                            <span id="mLiveStorage" class="font-mono font-bold text-purple-400 text-sm">0 / 0 TB</span>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <span class="text-slate-400 text-[11px] block">Mạng &amp; Khe PCIe</span>
+                            <span id="mLiveNetPcie" class="font-mono font-bold text-sky-400 text-sm">0 Gbps • 0/4 PCIe</span>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <span class="text-slate-400 text-[11px] block">Công Suất / Nguồn PSU</span>
+                            <span id="mLivePower" class="font-mono font-bold text-amber-400 text-sm">0W / 0W</span>
+                        </div>
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <span class="text-slate-400 text-[11px] block">Dự Toán Chi Phí</span>
+                            <span id="mLiveCost" class="font-mono font-bold text-cyan-400 text-sm truncate">0 ₫</span>
+                        </div>
+                    </div>
+
+                    <!-- Real-Time Compatibility & Engineering Check Box -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                            <span>Kiểm Tra Tương Thích Phần Cứng Thời Gian Thực</span>
+                            <span id="mCompatBadge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">HỢP LỆ</span>
+                        </h4>
+                        <div id="mCompatMessages" class="space-y-1 text-xs">
+                            <!-- Compatibility messages rendered here -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="px-4 sm:px-6 py-3 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <span class="text-xs text-slate-400 hidden sm:inline">Mọi thay đổi sẽ được lưu bền vững vào trình duyệt của bạn.</span>
+                <div class="flex items-center gap-2.5 ml-auto">
+                    <button type="button" onclick="closeConfigModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                        Hủy bỏ
+                    </button>
+                    <button type="button" id="modalSubmitBtn" onclick="submitConfigModal()" class="px-5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-cyan-600 hover:bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/25 transition active:scale-95">
+                        Lưu &amp; Tạo Server
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- CONFIRMATION MODAL (Replaces native confirm()) -->
+    <div id="confirmDialogModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-sm w-full p-4 shadow-2xl space-y-3">
+            <h3 id="confirmDialogTitle" class="text-sm font-bold text-white">Xác nhận thao tác</h3>
+            <p id="confirmDialogMessage" class="text-xs text-slate-300 leading-relaxed">Bạn có chắc chắn?</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmDialog()" class="px-3 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 transition">Hủy</button>
+                <button id="confirmDialogYesBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FLOATING INTERACTIVE HARDWARE TOOLTIP -->
+    <div id="hwTooltip" class="hidden fixed z-[60] pointer-events-none bg-slate-900/95 backdrop-blur-md border border-cyan-500/50 rounded-lg p-2.5 shadow-2xl max-w-xs text-xs">
+        <div id="ttCategory" class="text-[10px] font-mono uppercase tracking-wider text-cyan-400">CATEGORY</div>
+        <div id="ttName" class="font-bold text-white mt-0.5">Component Name</div>
+        <div id="ttSpecs" class="text-slate-300 text-[11px] mt-0.5 leading-relaxed">Specs</div>
+        <div id="ttFooter" class="mt-1.5 pt-1 border-t border-slate-800 flex items-center justify-between text-[10px] font-mono text-slate-400">
+            <span id="ttPower">0W</span>
+            <span class="text-cyan-400">Click để sửa mục này</span>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /* ==========================================================================
+           1. ENTERPRISE HARDWARE CATALOG & CHASSIS SPECIFICATIONS
+           ========================================================================== */
+        const STORAGE_KEY = 'serverforge_studio_v3_servers';
+
+        const CHASSIS_SPECS = {
+            '1U': { label: '1U Rackmount', maxBays: 8, maxRam: 16, maxPcie: 2, fans: 5, baseWatts: 35, basePrice: 18500000 },
+            '2U': { label: '2U Rackmount', maxBays: 12, maxRam: 24, maxPcie: 4, fans: 6, baseWatts: 45, basePrice: 24500000 },
+            '4U': { label: '4U Rackmount / GPU', maxBays: 24, maxRam: 32, maxPcie: 6, fans: 6, baseWatts: 65, basePrice: 36000000 },
+            'Tower': { label: 'Tower Server', maxBays: 8, maxRam: 8, maxPcie: 3, fans: 3, baseWatts: 30, basePrice: 15000000 }
+        };
+
+        const PLATFORM_SPECS = {
+            'Dual Socket LGA4677': { maxSockets: 2, family: 'xeon4' },
+            'Dual Socket SP5': { maxSockets: 2, family: 'epyc' },
+            'Dual Socket LGA4189': { maxSockets: 2, family: 'xeon3' },
+            'Single Socket LGA1700 / AM5': { maxSockets: 1, family: 'entry' }
+        };
+
+        const CPU_CATALOG = [
+            { id: 'xeon-6430', name: 'Intel Xeon Gold 6430 (32C/64T 270W)', cores: 32, threads: 64, watts: 270, price: 42500000, family: 'xeon4' },
+            { id: 'xeon-4410y', name: 'Intel Xeon Silver 4410Y (12C/24T 150W)', cores: 12, threads: 24, watts: 150, price: 15800000, family: 'xeon4' },
+            { id: 'epyc-9354', name: 'AMD EPYC 9354 (32C/64T 280W)', cores: 32, threads: 64, watts: 280, price: 54000000, family: 'epyc' },
+            { id: 'epyc-9124', name: 'AMD EPYC 9124 (16C/32T 200W)', cores: 16, threads: 32, watts: 200, price: 26500000, family: 'epyc' },
+            { id: 'xeon-6338', name: 'Intel Xeon Gold 6338 (32C/64T 205W)', cores: 32, threads: 64, watts: 205, price: 34000000, family: 'xeon3' },
+            { id: 'xeon-e2488', name: 'Intel Xeon E-2488 (8C/16T 95W)', cores: 8, threads: 16, watts: 95, price: 11200000, family: 'entry' }
+        ];
+
+        const RAM_CATALOG = [
+            { id: 'ram-16-d5', name: '16GB DDR5-4800 ECC RDIMM', gb: 16, watts: 4, price: 1850000 },
+            { id: 'ram-32-d5', name: '32GB DDR5-4800 ECC RDIMM', gb: 32, watts: 6, price: 3400000 },
+            { id: 'ram-64-d5', name: '64GB DDR5-4800 ECC RDIMM', gb: 64, watts: 8, price: 6200000 },
+            { id: 'ram-128-d5', name: '128GB DDR5-4800 ECC LRDIMM', gb: 128, watts: 12, price: 14500000 },
+            { id: 'ram-32-d4', name: '32GB DDR4-3200 ECC RDIMM', gb: 32, watts: 5, price: 2100000 }
+        ];
+
+        const DISK_CATALOG = [
+            { id: 'nvme-480', name: '480GB NVMe M.2/U.2 Enterprise', gb: 480, type: 'NVMe', watts: 8, price: 2900000 },
+            { id: 'nvme-1920', name: '1.92TB U.3 NVMe SSD Enterprise', gb: 1920, type: 'NVMe', watts: 14, price: 8500000 },
+            { id: 'nvme-3840', name: '3.84TB U.3 NVMe SSD Enterprise', gb: 3840, type: 'NVMe', watts: 16, price: 14900000 },
+            { id: 'ssd-960', name: '960GB SATA Enterprise SSD', gb: 960, type: 'SSD', watts: 5, price: 3800000 },
+            { id: 'hdd-8tb', name: '8TB 7.2K SAS 3.5" Enterprise HDD', gb: 8000, type: 'HDD', watts: 9, price: 4600000 },
+            { id: 'hdd-16tb', name: '16TB 7.2K SAS 3.5" Enterprise HDD', gb: 16000, type: 'HDD', watts: 10, price: 7900000 }
+        ];
+
+        const RAID_LEVELS = [
+            { id: 'NON-RAID', name: 'Non-RAID / HBA Pass-through (ZFS / Ceph)' },
+            { id: 'RAID0', name: 'RAID 0 (Striping — Hiệu năng tối đa)' },
+            { id: 'RAID1', name: 'RAID 1 (Mirroring — Tối thiểu 2 ổ)' },
+            { id: 'RAID5', name: 'RAID 5 (Parity đơn — Tối thiểu 3 ổ)' },
+            { id: 'RAID6', name: 'RAID 6 (Parity kép — Tối thiểu 4 ổ)' },
+            { id: 'RAID10', name: 'RAID 10 (Stripe + Mirror — Tối thiểu 4 ổ chẵn)' }
+        ];
+
+        const NIC_CATALOG = [
+            { id: 'nic-onboard-1g', name: 'Onboard Dual 1GbE RJ45', ports: 2, speedGbps: 1, isPcie: false, portType: 'RJ45', watts: 3, price: 0 },
+            { id: 'nic-ipmi-1g', name: 'Dedicated 1GbE IPMI / iDRAC / iLO', ports: 1, speedGbps: 1, isPcie: false, portType: 'IPMI', watts: 2, price: 1500000 },
+            { id: 'nic-ocp-10g', name: 'OCP 3.0 Dual-Port 10GbE SFP+', ports: 2, speedGbps: 10, isPcie: false, portType: 'SFP+', watts: 10, price: 3800000 },
+            { id: 'nic-pcie-10g-rj45', name: 'PCIe Dual-Port 10GbE Base-T (RJ45)', ports: 2, speedGbps: 10, isPcie: true, portType: 'RJ45', watts: 14, price: 4400000 },
+            { id: 'nic-pcie-25g', name: 'PCIe Dual-Port 25GbE SFP28', ports: 2, speedGbps: 25, isPcie: true, portType: 'SFP28', watts: 16, price: 6800000 },
+            { id: 'nic-pcie-100g', name: 'PCIe Dual-Port 100GbE QSFP28', ports: 2, speedGbps: 100, isPcie: true, portType: 'QSFP28', watts: 26, price: 18500000 }
+        ];
+
+        const RAID_CTRL_CATALOG = [
+            { id: 'ctrl-onboard', name: 'Onboard SATA/NVMe Software RAID', isPcie: false, watts: 2, price: 0 },
+            { id: 'ctrl-hw-raid', name: 'Hardware RAID Controller (PERC H755 / MegaRAID 9560-8i 8GB Cache + BBU)', isPcie: true, watts: 18, price: 11500000 },
+            { id: 'ctrl-hba', name: 'HBA IT-Mode (LSI 9500-8i cho ZFS / vSAN / Ceph)', isPcie: true, watts: 13, price: 4200000 }
+        ];
+
+        const GPU_CATALOG = [
+            { id: 'gpu-none', name: 'Không dùng GPU rời', watts: 0, price: 0 },
+            { id: 'gpu-l4', name: 'NVIDIA L4 24GB Tensor Core (72W)', watts: 72, price: 68000000 },
+            { id: 'gpu-rtx4000', name: 'NVIDIA RTX 4000 Ada 20GB (130W)', watts: 130, price: 38000000 },
+            { id: 'gpu-a100', name: 'NVIDIA A100 80GB PCIe (300W)', watts: 300, price: 295000000 }
+        ];
+
+        const PSU_CATALOG = [
+            { id: 'psu-550', name: '550W 80 PLUS Platinum Hot-Swap', watts: 550, price: 3200000 },
+            { id: 'psu-800', name: '800W 80 PLUS Titanium Hot-Swap', watts: 800, price: 4800000 },
+            { id: 'psu-1100', name: '1100W 80 PLUS Titanium Hot-Swap', watts: 1100, price: 6400000 },
+            { id: 'psu-1600', name: '1600W 80 PLUS Titanium Hot-Swap', watts: 1600, price: 8900000 }
+        ];
+
+        /* ==========================================================================
+           2. 3 REALISTIC DEFAULT SERVER CONFIGURATIONS
+           ========================================================================== */
+        function getDefaultServers() {
+            return [
+                {
+                    id: 'srv-pve-01',
+                    name: 'PVE-CLUSTER-01',
+                    role: 'Virtualization / Proxmox / ESXi',
+                    assetTag: 'DC-R02-U14 • IP: 10.20.10.11',
+                    notes: 'Node ảo hóa Proxmox VE HA Cluster, Ceph NVMe OSD & mạng 25GbE Bonding.',
+                    formFactor: '2U',
+                    platform: 'Dual Socket LGA4677',
+                    cpuId: 'xeon-6430',
+                    cpuCount: 2,
+                    ramId: 'ram-64-d5',
+                    ramQty: 8,
+                    diskGroups: [
+                        { id: 'dg-1', label: 'OS Boot Mirror', diskId: 'nvme-480', qty: 2, raid: 'RAID1' },
+                        { id: 'dg-2', label: 'VM & Ceph Pool', diskId: 'nvme-1920', qty: 6, raid: 'RAID5' }
+                    ],
+                    nics: [
+                        { id: 'nc-1', nicId: 'nic-ipmi-1g', qty: 1 },
+                        { id: 'nc-2', nicId: 'nic-ocp-10g', qty: 1 },
+                        { id: 'nc-3', nicId: 'nic-pcie-25g', qty: 1 }
+                    ],
+                    raidCtrlId: 'ctrl-hba',
+                    gpuId: 'gpu-none',
+                    gpuQty: 0,
+                    psuId: 'psu-1100',
+                    psuCount: 2
+                },
+                {
+                    id: 'srv-sql-01',
+                    name: 'SQL-CORE-DB01',
+                    role: 'Database Server (SQL / Oracle / PostgreSQL)',
+                    assetTag: 'DC-R01-U06 • IP: 10.20.5.20',
+                    notes: 'Máy chủ cơ sở dữ liệu giao dịch OLTP yêu cầu IOPS cao, Hardware RAID 10 + BBU.',
+                    formFactor: '1U',
+                    platform: 'Dual Socket LGA4677',
+                    cpuId: 'xeon-4410y',
+                    cpuCount: 2,
+                    ramId: 'ram-64-d5',
+                    ramQty: 8,
+                    diskGroups: [
+                        { id: 'dg-s1', label: 'DB Data & Logs', diskId: 'nvme-3840', qty: 4, raid: 'RAID10' },
+                        { id: 'dg-s2', label: 'OS & Backup Local', diskId: 'ssd-960', qty: 2, raid: 'RAID1' }
+                    ],
+                    nics: [
+                        { id: 'nc-s1', nicId: 'nic-ipmi-1g', qty: 1 },
+                        { id: 'nc-s2', nicId: 'nic-pcie-25g', qty: 1 }
+                    ],
+                    raidCtrlId: 'ctrl-hw-raid',
+                    gpuId: 'gpu-none',
+                    gpuQty: 0,
+                    psuId: 'psu-800',
+                    psuCount: 2
+                },
+                {
+                    id: 'srv-nas-01',
+                    name: 'TRUENAS-VAULT-01',
+                    role: 'Storage NAS / TrueNAS / Ceph OSD',
+                    assetTag: 'DC-R04-U01 • IP: 10.20.30.50',
+                    notes: 'Hệ thống lưu trữ tập trung ZFS RAIDZ2 16 ổ 16TB SAS + NVMe Cache.',
+                    formFactor: '4U',
+                    platform: 'Dual Socket SP5',
+                    cpuId: 'epyc-9124',
+                    cpuCount: 1,
+                    ramId: 'ram-32-d5',
+                    ramQty: 8,
+                    diskGroups: [
+                        { id: 'dg-n1', label: 'ZFS Main Pool', diskId: 'hdd-16tb', qty: 16, raid: 'RAID6' },
+                        { id: 'dg-n2', label: 'ZFS L2ARC / SLOG', diskId: 'nvme-1920', qty: 4, raid: 'RAID10' }
+                    ],
+                    nics: [
+                        { id: 'nc-n1', nicId: 'nic-ipmi-1g', qty: 1 },
+                        { id: 'nc-n2', nicId: 'nic-pcie-10g-rj45', qty: 1 },
+                        { id: 'nc-n3', nicId: 'nic-pcie-25g', qty: 1 }
+                    ],
+                    raidCtrlId: 'ctrl-hba',
+                    gpuId: 'gpu-l4',
+                    gpuQty: 1,
+                    psuId: 'psu-1600',
+                    psuCount: 2
+                }
+            ];
+        }
+
+        /* ==========================================================================
+           3. GLOBAL STATE & INITIALIZATION
+           ========================================================================== */
+        let servers = [];
+        let activeServerId = null;
+        let mainSimView = 'internal';  // 'front' | 'internal' | 'rear'
+        let modalSimView = 'internal'; // 'front' | 'internal' | 'rear'
+        let currentFilterFF = 'ALL';
+
+        // Modal Editor State
+        let modalMode = 'create'; // 'create' | 'edit'
+        let draftServer = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            populateStaticSelectOptions();
+            loadServersFromStorage();
+            if (servers.length === 0) {
+                servers = getDefaultServers();
+                saveServersToStorage();
+            }
+            selectServer(servers[0].id);
+        });
+
+        function populateStaticSelectOptions() {
+            document.getElementById('fCpuModel').innerHTML = CPU_CATALOG.map(c =>
+                `<option value="${c.id}">${c.name} — ${formatVND(c.price)}</option>`
+            ).join('');
+
+            document.getElementById('fRamModel').innerHTML = RAM_CATALOG.map(r =>
+                `<option value="${r.id}">${r.name} — ${formatVND(r.price)}/thanh</option>`
+            ).join('');
+
+            document.getElementById('fRaidController').innerHTML = RAID_CTRL_CATALOG.map(rc =>
+                `<option value="${rc.id}">${rc.name}${rc.price > 0 ? ' — ' + formatVND(rc.price) : ''}</option>`
+            ).join('');
+
+            document.getElementById('fGpuModel').innerHTML = GPU_CATALOG.map(g =>
+                `<option value="${g.id}">${g.name}${g.price > 0 ? ' — ' + formatVND(g.price) : ''}</option>`
+            ).join('');
+
+            document.getElementById('fPsuModel').innerHTML = PSU_CATALOG.map(p =>
+                `<option value="${p.id}">${p.name} — ${formatVND(p.price)}/cái</option>`
+            ).join('');
+        }
+
+        function loadServersFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) servers = parsed;
+                }
+            } catch (e) {
+                servers = [];
+            }
+        }
+
+        function saveServersToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(servers));
+            } catch (e) {
+                showToast('Không thể lưu vào trình duyệt.', 'error');
+            }
+        }
+
+        function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+        function genId(prefix = 'id') { return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`; }
+        function formatVND(val) { return new Intl.NumberFormat('vi-VN').format(val || 0) + ' ₫'; }
+
+        /* ==========================================================================
+           4. ENGINEERING METRICS, RAID USABLE CAPACITY & COMPATIBILITY VALIDATOR
+           ========================================================================== */
+        function computeServerAnalytics(srv) {
+            const chassis = CHASSIS_SPECS[srv.formFactor] || CHASSIS_SPECS['2U'];
+            const platform = PLATFORM_SPECS[srv.platform] || PLATFORM_SPECS['Dual Socket LGA4677'];
+            const cpu = CPU_CATALOG.find(c => c.id === srv.cpuId) || CPU_CATALOG[0];
+            const ram = RAM_CATALOG.find(r => r.id === srv.ramId) || RAM_CATALOG[1];
+            const raidCtrl = RAID_CTRL_CATALOG.find(rc => rc.id === srv.raidCtrlId) || RAID_CTRL_CATALOG[0];
+            const gpu = GPU_CATALOG.find(g => g.id === srv.gpuId) || GPU_CATALOG[0];
+            const psu = PSU_CATALOG.find(p => p.id === srv.psuId) || PSU_CATALOG[1];
+
+            const cpuCount = Math.max(1, Number(srv.cpuCount) || 1);
+            const ramQty = Math.max(1, Number(srv.ramQty) || 1);
+            const gpuQty = gpu.id === 'gpu-none' ? 0 : Math.max(0, Number(srv.gpuQty) || 0);
+            const psuCount = Math.max(1, Number(srv.psuCount) || 1);
+
+            // Available RAM Slots Rule:
+            // If Dual Socket board has only 1 CPU installed, half of the DIMM slots (belonging to CPU2) are disabled!
+            const totalBoardRamSlots = chassis.maxRam;
+            const availableRamSlots = (platform.maxSockets === 2 && cpuCount === 1)
+                ? Math.floor(totalBoardRamSlots / 2)
+                : totalBoardRamSlots;
+
+            // CPU & RAM Totals
+            const totalCores = cpu.cores * cpuCount;
+            const totalThreads = cpu.threads * cpuCount;
+            const totalRamGB = ram.gb * ramQty;
+
+            // Storage & RAID Usable Calculation
+            let usedBays = 0;
+            let rawStorageGB = 0;
+            let usableStorageGB = 0;
+            const expandedDrives = [];
+            const raidWarnings = [];
+
+            (srv.diskGroups || []).forEach((grp, idx) => {
+                const disk = DISK_CATALOG.find(d => d.id === grp.diskId) || DISK_CATALOG[0];
+                const qty = Math.max(1, Number(grp.qty) || 1);
+                usedBays += qty;
+                const grpRaw = disk.gb * qty;
+                rawStorageGB += grpRaw;
+
+                let grpUsable = grpRaw;
+                if (grp.raid === 'RAID1') {
+                    if (qty < 2) raidWarnings.push(`Nhóm ổ #${idx + 1} (${grp.label || disk.name}): RAID 1 yêu cầu tối thiểu 2 ổ.`);
+                    grpUsable = disk.gb * Math.floor(qty / 2);
+                } else if (grp.raid === 'RAID5') {
+                    if (qty < 3) raidWarnings.push(`Nhóm ổ #${idx + 1} (${grp.label || disk.name}): RAID 5 yêu cầu tối thiểu 3 ổ.`);
+                    grpUsable = qty >= 3 ? disk.gb * (qty - 1) : 0;
+                } else if (grp.raid === 'RAID6') {
+                    if (qty < 4) raidWarnings.push(`Nhóm ổ #${idx + 1} (${grp.label || disk.name}): RAID 6 yêu cầu tối thiểu 4 ổ.`);
+                    grpUsable = qty >= 4 ? disk.gb * (qty - 2) : 0;
+                } else if (grp.raid === 'RAID10') {
+                    if (qty < 4 || qty % 2 !== 0) raidWarnings.push(`Nhóm ổ #${idx + 1} (${grp.label || disk.name}): RAID 10 yêu cầu tối thiểu 4 ổ và số lượng chẵn.`);
+                    grpUsable = qty >= 4 ? grpRaw / 2 : 0;
+                }
+                usableStorageGB += grpUsable;
+
+                for (let i = 0; i < qty; i++) {
+                    expandedDrives.push({
+                        disk,
+                        raid: grp.raid,
+                        groupLabel: grp.label || `Nhóm ${idx + 1}`
+                    });
+                }
+            });
+
+            // Network Ports & Bandwidth + PCIe Slots Usage
+            let totalNetPorts = 0;
+            let totalBandwidthGbps = 0;
+            let pcieUsed = 0;
+            const pcieDevices = [];
+            const nicDetails = [];
+
+            if (raidCtrl.isPcie) {
+                pcieUsed += 1;
+                pcieDevices.push({ type: 'RAID', name: raidCtrl.name, watts: raidCtrl.watts, section: 'sec-pcie' });
+            }
+
+            (srv.nics || []).forEach(nItem => {
+                const nic = NIC_CATALOG.find(n => n.id === nItem.nicId);
+                if (!nic) return;
+                const qty = Math.max(1, Number(nItem.qty) || 1);
+                totalNetPorts += nic.ports * qty;
+                totalBandwidthGbps += nic.ports * nic.speedGbps * qty;
+                nicDetails.push({ nic, qty });
+                if (nic.isPcie) {
+                    pcieUsed += qty;
+                    for (let i = 0; i < qty; i++) {
+                        pcieDevices.push({ type: 'NIC', name: nic.name, watts: nic.watts, section: 'sec-nic' });
+                    }
+                }
+            });
+
+            if (gpuQty > 0) {
+                pcieUsed += gpuQty;
+                for (let i = 0; i < gpuQty; i++) {
+                    pcieDevices.push({ type: 'GPU', name: gpu.name, watts: gpu.watts, section: 'sec-pcie' });
+                }
+            }
+
+            // Power Consumption & Cost Calculation
+            let totalWatts = chassis.baseWatts + (chassis.fans * 12);
+            totalWatts += cpu.watts * cpuCount;
+            totalWatts += ram.watts * ramQty;
+            expandedDrives.forEach(d => { totalWatts += d.disk.watts; });
+            nicDetails.forEach(nd => { totalWatts += nd.nic.watts * nd.qty; });
+            totalWatts += raidCtrl.watts;
+            totalWatts += gpu.watts * gpuQty;
+
+            const totalPsuWatts = psu.watts * psuCount;
+            const singlePsuWatts = psu.watts;
+
+            let totalCost = chassis.basePrice;
+            totalCost += cpu.price * cpuCount;
+            totalCost += ram.price * ramQty;
+            expandedDrives.forEach(d => { totalCost += d.disk.price; });
+            nicDetails.forEach(nd => { totalCost += nd.nic.price * nd.qty; });
+            totalCost += raidCtrl.price;
+            totalCost += gpu.price * gpuQty;
+            totalCost += psu.price * psuCount;
+
+            // Engineering Validation Rules
+            const errors = [];
+            const warnings = [...raidWarnings];
+
+            if (cpuCount > platform.maxSockets) {
+                errors.push(`Lỗi Socket: Mainboard "${srv.platform}" chỉ hỗ trợ tối đa ${platform.maxSockets} CPU (đang chọn ${cpuCount} CPU).`);
+            }
+            if (cpu.family !== platform.family) {
+                warnings.push(`Khác thế hệ Socket: CPU "${cpu.name}" thường dùng chuẩn khác với "${srv.platform}".`);
+            }
+            if (platform.maxSockets === 2 && cpuCount === 1) {
+                warnings.push(`Lắp 1 CPU trên mainboard Dual Socket: Chỉ kích hoạt ${availableRamSlots}/${totalBoardRamSlots} khe RAM (các khe thuộc CPU2 tạm khóa).`);
+            }
+            if (ramQty > availableRamSlots) {
+                errors.push(`Quá số khe RAM: Đang lắp ${ramQty} thanh nhưng chỉ có ${availableRamSlots} khe RAM khả dụng.`);
+            }
+            if (usedBays > chassis.maxBays) {
+                errors.push(`Quá số khay ổ cứng: Tổng ${usedBays} ổ vượt quá ${chassis.maxBays} khay của khung ${srv.formFactor}.`);
+            }
+            if (pcieUsed > chassis.maxPcie) {
+                errors.push(`Quá số khe PCIe: Cần ${pcieUsed} khe PCIe nhưng chassis ${srv.formFactor} chỉ có ${chassis.maxPcie} khe.`);
+            }
+            if (srv.formFactor === '1U' && gpu.id === 'gpu-a100') {
+                errors.push(`Không tương thích vật lý: GPU NVIDIA A100 (Dual-Slot 300W) không thể lắp vào khung 1U.`);
+            }
+            if (totalWatts > totalPsuWatts) {
+                errors.push(`Quá tải nguồn nghiêm trọng: Công suất tiêu thụ ${totalWatts}W vượt quá tổng nguồn ${totalPsuWatts}W!`);
+            } else if (psuCount === 2 && totalWatts > singlePsuWatts) {
+                warnings.push(`Cảnh báo dự phòng N+1: Tải ${totalWatts}W vượt công suất 1 module đơn (${singlePsuWatts}W) — Nếu hỏng 1 PSU sẽ sập nguồn.`);
+            } else if (psuCount === 1) {
+                warnings.push(`Chế độ Single PSU: Hệ thống chưa có nguồn dự phòng N+1.`);
+            }
+
+            return {
+                chassis, platform, cpu, ram, raidCtrl, gpu, psu,
+                cpuCount, ramQty, gpuQty, psuCount,
+                totalBoardRamSlots, availableRamSlots,
+                totalCores, totalThreads, totalRamGB,
+                usedBays, rawStorageGB, usableStorageGB, expandedDrives,
+                totalNetPorts, totalBandwidthGbps, nicDetails,
+                pcieUsed, pcieDevices,
+                totalWatts, totalPsuWatts, totalCost,
+                errors, warnings
+            };
+        }
+
+        /* ==========================================================================
+           5. MAIN WORKSPACE RENDERING (SIDEBAR, SVG CAD, TELEMETRY, BOM)
+           ========================================================================== */
+        function setFilterFF(ff) {
+            currentFilterFF = ff;
+            document.querySelectorAll('.ff-filter').forEach(btn => {
+                btn.className = btn.dataset.ff === ff
+                    ? 'ff-filter active px-2 py-1 rounded text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition'
+                    : 'ff-filter px-2 py-1 rounded text-[11px] font-medium bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent transition';
+            });
+            renderSidebarList();
+        }
+
+        function renderSidebarList() {
+            const container = document.getElementById('sidebarServerList');
+            const query = (document.getElementById('searchServerInput').value || '').toLowerCase().trim();
+            document.getElementById('serverCountBadge').textContent = servers.length;
+
+            const filtered = servers.filter(s => {
+                const matchFF = currentFilterFF === 'ALL' || s.formFactor === currentFilterFF;
+                const m = computeServerAnalytics(s);
+                const matchQuery = !query ||
+                    s.name.toLowerCase().includes(query) ||
+                    (s.role && s.role.toLowerCase().includes(query)) ||
+                    (s.assetTag && s.assetTag.toLowerCase().includes(query)) ||
+                    m.cpu.name.toLowerCase().includes(query);
+                return matchFF && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 border border-dashed border-slate-800 rounded-xl space-y-2">
+                        <p class="text-xs text-slate-400">Không có server nào khớp bộ lọc.</p>
+                        <button onclick="openConfigModal('create')" class="text-xs text-cyan-400 hover:underline font-medium">+ Tạo Server Mới</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(srv => {
+                const m = computeServerAnalytics(srv);
+                const isSelected = srv.id === activeServerId;
+                const rawTB = (m.rawStorageGB / 1000).toFixed(1);
+                const hasIssue = m.errors.length > 0;
+
+                return `
+                    <div onclick="selectServer('${srv.id}')" class="rounded-xl p-3 border transition cursor-pointer ${
+                        isSelected
+                            ? 'bg-cyan-950/35 border-cyan-500/70 shadow-lg shadow-cyan-950/30'
+                            : 'bg-slate-950/75 border-slate-800/90 hover:border-slate-700 hover:bg-slate-900'
+                    }">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                                        isSelected ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-cyan-400'
+                                    }">${srv.formFactor}</span>
+                                    <h3 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(srv.name)}</h3>
+                                </div>
+                                <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(srv.role)}</p>
+                            </div>
+                            ${hasIssue ? `<span title="Có cảnh báo tương thích" class="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1"></span>` : ''}
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 my-2 text-[10px] font-mono">
+                            <span class="px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">${m.totalCores}C/${m.totalThreads}T</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-900 text-emerald-300 border border-slate-800">${m.totalRamGB}GB RAM</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-900 text-purple-300 border border-slate-800">${rawTB}TB</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 border border-slate-800">${m.totalWatts}W</span>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
+                            <span class="font-mono text-slate-500 truncate max-w-[150px]">${escapeHtml(srv.assetTag || 'Chưa gắn Asset Tag')}</span>
+                            <span class="text-cyan-400 font-medium">${isSelected ? 'Đang xem' : 'Xem mô hình →'}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectServer(id) {
+            const srv = servers.find(s => s.id === id);
+            if (!srv) return;
+            activeServerId = srv.id;
+            renderSidebarList();
+            renderMainWorkspace(srv);
+        }
+
+        function switchMainSimView(view) {
+            mainSimView = view;
+            ['front', 'internal', 'rear'].forEach(v => {
+                const btn = document.getElementById(`viewBtn-${v}`);
+                btn.className = v === view
+                    ? 'px-2.5 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-slate-950 shadow transition'
+                    : 'px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition';
+            });
+            const labels = {
+                front: 'FRONT CHASSIS & HOT-SWAP DRIVE BAYS',
+                internal: 'TOP-DOWN INTERNAL CHASSIS & MOTHERBOARD',
+                rear: 'REAR I/O PORTS, NICs & REDUNDANT PSU'
+            };
+            document.getElementById('mainCadViewLabel').textContent = labels[view];
+            const srv = servers.find(s => s.id === activeServerId);
+            if (srv) {
+                document.getElementById('mainSvgViewport').innerHTML = renderServerCADSvg(srv, computeServerAnalytics(srv), mainSimView, 'main');
+            }
+        }
+
+        function renderMainWorkspace(srv) {
+            const m = computeServerAnalytics(srv);
+
+            document.getElementById('mainServerName').textContent = srv.name;
+            document.getElementById('mainFormFactorBadge').textContent = `${srv.formFactor} RACK / CHASSIS`;
+            document.getElementById('mainServerSub').textContent = `${srv.role} • ${srv.platform}${srv.assetTag ? ' • ' + srv.assetTag : ''}`;
+            document.getElementById('mainServerNotes').textContent = srv.notes || 'Không có ghi chú triển khai.';
+
+            // Render CAD SVG
+            document.getElementById('mainSvgViewport').innerHTML = renderServerCADSvg(srv, m, mainSimView, 'main');
+
+            // Warnings & Errors Banner
+            const allAlerts = [...m.errors, ...m.warnings];
+            const banner = document.getElementById('mainWarningBanner');
+            if (allAlerts.length > 0) {
+                banner.classList.remove('hidden');
+                document.getElementById('mainWarningList').innerHTML = allAlerts.map(a => `<div>• ${escapeHtml(a)}</div>`).join('');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            // KPI Cards
+            document.getElementById('kpiCpu').textContent = `${m.totalCores}C / ${m.totalThreads}T`;
+            document.getElementById('kpiCpuSub').textContent = `${m.cpuCount}x ${m.cpu.name.split('(')[0].trim()}`;
+
+            document.getElementById('kpiRam').textContent = `${m.totalRamGB} GB`;
+            document.getElementById('kpiRamSub').textContent = `${m.ramQty} / ${m.availableRamSlots} khe khả dụng`;
+
+            const rawTB = (m.rawStorageGB / 1000).toFixed(1);
+            const usableTB = (m.usableStorageGB / 1000).toFixed(1);
+            document.getElementById('kpiStorage').textContent = `${rawTB} / ${usableTB} TB`;
+            document.getElementById('kpiStorageSub').textContent = `${m.usedBays} / ${m.chassis.maxBays} khay ổ cứng`;
+
+            document.getElementById('kpiNetwork').textContent = `${m.totalBandwidthGbps} Gbps`;
+            document.getElementById('kpiNetworkSub').textContent = `${m.totalNetPorts} cổng mạng • ${m.pcieUsed}/${m.chassis.maxPcie} PCIe`;
+
+            document.getElementById('kpiPower').textContent = `${m.totalWatts}W / ${m.totalPsuWatts}W`;
+            const loadPct = Math.round((m.totalWatts / m.totalPsuWatts) * 100);
+            document.getElementById('kpiPowerSub').textContent = `${m.psuCount === 2 ? 'Dự phòng N+1' : 'Single PSU'} (Tải ${loadPct}%)`;
+
+            document.getElementById('kpiCost').textContent = formatVND(m.totalCost);
+            document.getElementById('kpiCostSub').textContent = `Đã gồm khung ${srv.formFactor} & quạt`;
+
+            // Detailed BOM Table
+            renderBomTable(srv, m);
+        }
+
+        function renderBomTable(srv, m) {
+            const rows = [
+                { cat: 'Chassis', name: `${m.chassis.label} (${srv.platform})`, specs: `Tối đa ${m.chassis.maxBays} khay ổ, ${m.chassis.maxRam} khe RAM, ${m.chassis.maxPcie} khe PCIe, ${m.chassis.fans} quạt`, qty: 1, watts: m.chassis.baseWatts + m.chassis.fans * 12, price: m.chassis.basePrice },
+                { cat: 'CPU', name: m.cpu.name, specs: `${m.cpu.cores} Cores / ${m.cpu.threads} Threads (${m.cpu.watts}W/CPU)`, qty: m.cpuCount, watts: m.cpu.watts * m.cpuCount, price: m.cpu.price * m.cpuCount },
+                { cat: 'RAM', name: m.ram.name, specs: `${m.ram.gb}GB/thanh (Khả dụng ${m.availableRamSlots}/${m.totalBoardRamSlots} khe)`, qty: m.ramQty, watts: m.ram.watts * m.ramQty, price: m.ram.price * m.ramQty }
+            ];
+
+            (srv.diskGroups || []).forEach((grp, idx) => {
+                const d = DISK_CATALOG.find(item => item.id === grp.diskId) || DISK_CATALOG[0];
+                const qty = Math.max(1, Number(grp.qty) || 1);
+                rows.push({
+                    cat: 'Storage',
+                    name: `${d.name} [${grp.raid}]`,
+                    specs: `${grp.label || 'Nhóm ổ #' + (idx + 1)} • ${d.type} (${((d.gb * qty) / 1000).toFixed(2)} TB Raw)`,
+                    qty: qty,
+                    watts: d.watts * qty,
+                    price: d.price * qty
+                });
+            });
+
+            m.nicDetails.forEach(nd => {
+                rows.push({
+                    cat: 'Network',
+                    name: nd.nic.name,
+                    specs: `${nd.nic.ports} cổng ${nd.nic.portType} (${nd.nic.speedGbps}Gbps/cổng)`,
+                    qty: nd.qty,
+                    watts: nd.nic.watts * nd.qty,
+                    price: nd.nic.price * nd.qty
+                });
+            });
+
+            rows.push({
+                cat: 'Storage Ctrl',
+                name: m.raidCtrl.name,
+                specs: m.raidCtrl.isPcie ? 'Chiếm 1 khe PCIe x8' : 'Tích hợp sẵn trên Mainboard',
+                qty: 1,
+                watts: m.raidCtrl.watts,
+                price: m.raidCtrl.price
+            });
+
+            if (m.gpuQty > 0) {
+                rows.push({
+                    cat: 'GPU / AI',
+                    name: m.gpu.name,
+                    specs: `Chiếm ${m.gpuQty} khe PCIe x16`,
+                    qty: m.gpuQty,
+                    watts: m.gpu.watts * m.gpuQty,
+                    price: m.gpu.price * m.gpuQty
+                });
+            }
+
+            rows.push({
+                cat: 'PSU',
+                name: m.psu.name,
+                specs: m.psuCount === 2 ? 'Chế độ 1+1 Redundant (Dự phòng N+1)' : 'Chế độ Single PSU',
+                qty: m.psuCount,
+                watts: 0,
+                price: m.psu.price * m.psuCount
+            });
+
+            document.getElementById('bomRowCount').textContent = `${rows.length} hạng mục`;
+            document.getElementById('mainBomTableBody').innerHTML = rows.map(r => `
+                <tr class="hover:bg-slate-900/70 transition">
+                    <td class="py-2.5 px-4 font-mono text-[11px] text-cyan-400 font-semibold">${escapeHtml(r.cat)}</td>
+                    <td class="py-2.5 px-4 font-medium text-white">${escapeHtml(r.name)}</td>
+                    <td class="py-2.5 px-4 text-slate-400">${escapeHtml(r.specs)}</td>
+                    <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-200">x${r.qty}</td>
+                    <td class="py-2.5 px-3 text-right font-mono text-amber-400">${r.watts > 0 ? r.watts + 'W' : 'Nguồn cấp'}</td>
+                    <td class="py-2.5 px-4 text-right font-mono text-slate-200">${formatVND(r.price)}</td>
+                </tr>
+            `).join('');
+        }
+
+        /* ==========================================================================
+           6. MODAL CONFIGURATION FORM WORKFLOW (CREATE & EDIT BEFORE SAVING)
+           ========================================================================== */
+        function openConfigModal(mode = 'create', focusSectionId = null) {
+            modalMode = mode;
+            if (mode === 'create') {
+                draftServer = {
+                    id: genId('srv'),
+                    name: `SRV-NODE-0${servers.length + 1}`,
+                    role: 'Virtualization / Proxmox / ESXi',
+                    assetTag: `DC-R01-U0${servers.length + 1}`,
+                    notes: '',
+                    formFactor: '2U',
+                    platform: 'Dual Socket LGA4677',
+                    cpuId: 'xeon-4410y',
+                    cpuCount: 1,
+                    ramId: 'ram-32-d5',
+                    ramQty: 4,
+                    diskGroups: [
+                        { id: genId('dg'), label: 'OS Boot', diskId: 'nvme-480', qty: 2, raid: 'RAID1' },
+                        { id: genId('dg'), label: 'Data Pool', diskId: 'nvme-1920', qty: 4, raid: 'RAID5' }
+                    ],
+                    nics: [
+                        { id: genId('nc'), nicId: 'nic-onboard-1g', qty: 1 },
+                        { id: genId('nc'), nicId: 'nic-ipmi-1g', qty: 1 },
+                        { id: genId('nc'), nicId: 'nic-ocp-10g', qty: 1 }
+                    ],
+                    raidCtrlId: 'ctrl-onboard',
+                    gpuId: 'gpu-none',
+                    gpuQty: 0,
+                    psuId: 'psu-800',
+                    psuCount: 2
+                };
+                document.getElementById('modalTitle').textContent = 'Khởi Tạo Cấu Hình Server Mới';
+                document.getElementById('modalSubmitBtn').textContent = 'Lưu & Tạo Server';
+            } else {
+                const current = servers.find(s => s.id === activeServerId);
+                if (!current) return;
+                draftServer = deepClone(current);
+                document.getElementById('modalTitle').textContent = `Chỉnh Sửa Cấu Hình: ${draftServer.name}`;
+                document.getElementById('modalSubmitBtn').textContent = 'Cập Nhật Cấu Hình';
+            }
+
+            syncModalInputsFromDraft();
+            updateModalLivePreview();
+            document.getElementById('configModal').classList.remove('hidden');
+
+            if (focusSectionId) {
+                setTimeout(() => {
+                    const el = document.getElementById(focusSectionId);
+                    if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        el.classList.remove('section-highlight');
+                        void el.offsetWidth;
+                        el.classList.add('section-highlight');
+                    }
+                }, 80);
+            }
+        }
+
+        function closeConfigModal() {
+            document.getElementById('configModal').classList.add('hidden');
+            draftServer = null;
+        }
+
+        function syncModalInputsFromDraft() {
+            document.getElementById('fName').value = draftServer.name || '';
+            document.getElementById('fRole').value = draftServer.role || 'Virtualization / Proxmox / ESXi';
+            document.getElementById('fAssetTag').value = draftServer.assetTag || '';
+            document.getElementById('fNotes').value = draftServer.notes || '';
+            document.getElementById('fFormFactor').value = draftServer.formFactor || '2U';
+            document.getElementById('fPlatform').value = draftServer.platform || 'Dual Socket LGA4677';
+            document.getElementById('fCpuModel').value = draftServer.cpuId || 'xeon-4410y';
+            document.getElementById('fCpuCount').value = String(draftServer.cpuCount || 1);
+            document.getElementById('fRamModel').value = draftServer.ramId || 'ram-32-d5';
+            document.getElementById('fRamQty').value = draftServer.ramQty || 4;
+            document.getElementById('fRaidController').value = draftServer.raidCtrlId || 'ctrl-onboard';
+            document.getElementById('fGpuModel').value = draftServer.gpuId || 'gpu-none';
+            document.getElementById('fGpuQty').value = draftServer.gpuQty || 0;
+            document.getElementById('fPsuModel').value = draftServer.psuId || 'psu-800';
+            document.getElementById('fPsuCount').value = String(draftServer.psuCount || 2);
+
+            renderModalDiskGroups();
+            renderModalNicList();
+        }
+
+        function onModalFormChange() {
+            if (!draftServer) return;
+            draftServer.name = document.getElementById('fName').value;
+            draftServer.role = document.getElementById('fRole').value;
+            draftServer.assetTag = document.getElementById('fAssetTag').value;
+            draftServer.notes = document.getElementById('fNotes').value;
+            draftServer.formFactor = document.getElementById('fFormFactor').value;
+            draftServer.platform = document.getElementById('fPlatform').value;
+            draftServer.cpuId = document.getElementById('fCpuModel').value;
+            draftServer.cpuCount = Number(document.getElementById('fCpuCount').value) || 1;
+            draftServer.ramId = document.getElementById('fRamModel').value;
+            draftServer.ramQty = Math.max(1, Number(document.getElementById('fRamQty').value) || 1);
+            draftServer.raidCtrlId = document.getElementById('fRaidController').value;
+            draftServer.gpuId = document.getElementById('fGpuModel').value;
+            draftServer.gpuQty = draftServer.gpuId === 'gpu-none' ? 0 : Math.max(1, Number(document.getElementById('fGpuQty').value) || 1);
+            if (draftServer.gpuId !== 'gpu-none' && Number(document.getElementById('fGpuQty').value) === 0) {
+                document.getElementById('fGpuQty').value = '1';
+                draftServer.gpuQty = 1;
+            }
+            draftServer.psuId = document.getElementById('fPsuModel').value;
+            draftServer.psuCount = Number(document.getElementById('fPsuCount').value) || 2;
+
+            updateModalLivePreview();
+        }
+
+        function adjustFormRam(delta) {
+            if (!draftServer) return;
+            const current = Number(document.getElementById('fRamQty').value) || 2;
+            const next = Math.max(1, Math.min(32, current + delta));
+            document.getElementById('fRamQty').value = next;
+            onModalFormChange();
+        }
+
+        /* Disk Groups Repeater inside Modal */
+        function renderModalDiskGroups() {
+            const container = document.getElementById('fDiskGroupsContainer');
+            if (!draftServer.diskGroups || draftServer.diskGroups.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-3 border border-dashed border-slate-800 rounded-lg">Chưa có nhóm ổ cứng nào. Bấm "+ Thêm nhóm ổ" ở trên.</div>`;
+                return;
+            }
+
+            container.innerHTML = draftServer.diskGroups.map((grp, idx) => `
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <input type="text" value="${escapeAttr(grp.label || '')}" oninput="updateDiskGroup(${idx}, 'label', this.value)" placeholder="Tên nhóm (VD: OS / VM Data)" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white w-44 focus:outline-none focus:border-purple-500">
+                        <button type="button" onclick="removeDiskGroup(${idx})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-0.5 rounded hover:bg-rose-500/10 transition">Xoá nhóm</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div class="sm:col-span-6">
+                            <select onchange="updateDiskGroup(${idx}, 'diskId', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500">
+                                ${DISK_CATALOG.map(d => `<option value="${d.id}" ${d.id === grp.diskId ? 'selected' : ''}>${d.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <input type="number" min="1" max="24" value="${grp.qty}" oninput="updateDiskGroup(${idx}, 'qty', Number(this.value))" title="Số lượng ổ" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs font-mono text-center text-white focus:outline-none focus:border-purple-500">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <select onchange="updateDiskGroup(${idx}, 'raid', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs font-mono text-purple-300 focus:outline-none focus:border-purple-500">
+                                ${RAID_LEVELS.map(r => `<option value="${r.id}" ${r.id === grp.raid ? 'selected' : ''}>${r.name}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addFormDiskGroup() {
+            draftServer.diskGroups.push({
+                id: genId('dg'),
+                label: `Nhóm ổ #${draftServer.diskGroups.length + 1}`,
+                diskId: 'nvme-1920',
+                qty: 2,
+                raid: 'RAID1'
+            });
+            renderModalDiskGroups();
+            updateModalLivePreview();
+        }
+
+        function updateDiskGroup(index, field, value) {
+            if (!draftServer.diskGroups[index]) return;
+            draftServer.diskGroups[index][field] = field === 'qty' ? Math.max(1, value || 1) : value;
+            updateModalLivePreview();
+        }
+
+        function removeDiskGroup(index) {
+            draftServer.diskGroups.splice(index, 1);
+            renderModalDiskGroups();
+            updateModalLivePreview();
+        }
+
+        /* NICs Repeater inside Modal */
+        function renderModalNicList() {
+            const container = document.getElementById('fNicsContainer');
+            if (!draftServer.nics || draftServer.nics.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-2.5 border border-dashed border-slate-800 rounded-lg">Chưa thêm card mạng nào.</div>`;
+                return;
+            }
+
+            container.innerHTML = draftServer.nics.map((item, idx) => `
+                <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg p-2">
+                    <select onchange="updateFormNic(${idx}, 'nicId', this.value)" class="flex-1 bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                        ${NIC_CATALOG.map(n => `<option value="${n.id}" ${n.id === item.nicId ? 'selected' : ''}>${n.name}</option>`).join('')}
+                    </select>
+                    <input type="number" min="1" max="4" value="${item.qty}" oninput="updateFormNic(${idx}, 'qty', Number(this.value))" class="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs font-mono text-center text-white focus:outline-none focus:border-sky-500">
+                    <button type="button" onclick="removeFormNic(${idx})" class="text-rose-400 hover:text-rose-300 px-2 py-1 text-xs rounded hover:bg-rose-500/10 transition">Xoá</button>
+                </div>
+            `).join('');
+        }
+
+        function addFormNicItem() {
+            draftServer.nics.push({ id: genId('nc'), nicId: 'nic-pcie-10g-rj45', qty: 1 });
+            renderModalNicList();
+            updateModalLivePreview();
+        }
+
+        function updateFormNic(index, field, value) {
+            if (!draftServer.nics[index]) return;
+            draftServer.nics[index][field] = field === 'qty' ? Math.max(1, value || 1) : value;
+            updateModalLivePreview();
+        }
+
+        function removeFormNic(index) {
+            draftServer.nics.splice(index, 1);
+            renderModalNicList();
+            updateModalLivePreview();
+        }
+
+        function switchModalSimView(view) {
+            modalSimView = view;
+            ['front', 'internal', 'rear'].forEach(v => {
+                const btn = document.getElementById(`modalViewBtn-${v}`);
+                btn.className = v === view
+                    ? 'px-2.5 py-1 rounded bg-cyan-600 text-slate-950 font-bold transition'
+                    : 'px-2.5 py-1 rounded text-slate-400 hover:text-white transition';
+            });
+            updateModalLivePreview();
+        }
+
+        function updateModalLivePreview() {
+            if (!draftServer) return;
+            const m = computeServerAnalytics(draftServer);
+
+            // Form inline status labels
+            const ramStatus = document.getElementById('fRamSlotStatus');
+            ramStatus.textContent = `Đã dùng: ${m.ramQty} / ${m.availableRamSlots} khe khả dụng`;
+            ramStatus.className = m.ramQty > m.availableRamSlots ? 'text-xs font-mono text-rose-400 font-bold' : 'text-xs font-mono text-emerald-400';
+
+            const bayStatus = document.getElementById('fBayStatus');
+            bayStatus.textContent = `Khay: ${m.usedBays} / ${m.chassis.maxBays}`;
+            bayStatus.className = m.usedBays > m.chassis.maxBays ? 'text-xs font-mono text-rose-400 font-bold' : 'text-xs font-mono text-purple-300';
+
+            document.getElementById('fNetSummary').textContent = `${m.totalNetPorts} cổng • ${m.totalBandwidthGbps} Gbps`;
+
+            // Live SVG Render
+            document.getElementById('modalSvgViewport').innerHTML = renderServerCADSvg(draftServer, m, modalSimView, 'modal');
+
+            // Live Telemetry Cards
+            document.getElementById('mLiveCpu').textContent = `${m.totalCores}C / ${m.totalThreads}T (${m.cpuCount} CPU)`;
+            document.getElementById('mLiveRam').textContent = `${m.totalRamGB} GB (${m.ramQty}/${m.availableRamSlots} khe)`;
+            document.getElementById('mLiveStorage').textContent = `${(m.rawStorageGB / 1000).toFixed(1)} / ${(m.usableStorageGB / 1000).toFixed(1)} TB`;
+            document.getElementById('mLiveNetPcie').textContent = `${m.totalBandwidthGbps} Gbps • ${m.pcieUsed}/${m.chassis.maxPcie} PCIe`;
+            document.getElementById('mLivePower').textContent = `${m.totalWatts}W / ${m.totalPsuWatts}W`;
+            document.getElementById('mLiveCost').textContent = formatVND(m.totalCost);
+
+            // Live Compatibility Validator Box
+            const badge = document.getElementById('mCompatBadge');
+            const msgBox = document.getElementById('mCompatMessages');
+
+            if (m.errors.length > 0) {
+                badge.textContent = `${m.errors.length} LỖI CẤU HÌNH`;
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-400 border border-rose-500/40 font-bold';
+            } else if (m.warnings.length > 0) {
+                badge.textContent = `${m.warnings.length} LƯU Ý KỸ THUẬT`;
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold';
+            } else {
+                badge.textContent = 'TƯƠNG THÍCH HOÀN HẢO';
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold';
+            }
+
+            if (m.errors.length === 0 && m.warnings.length === 0) {
+                msgBox.innerHTML = `<div class="text-emerald-400">✓ Tất cả Socket CPU, khe RAM, khay ổ cứng, khe PCIe và nguồn PSU đều đạt chuẩn kỹ thuật.</div>`;
+            } else {
+                msgBox.innerHTML = [
+                    ...m.errors.map(e => `<div class="text-rose-400 font-medium">✕ ${escapeHtml(e)}</div>`),
+                    ...m.warnings.map(w => `<div class="text-amber-300">⚠ ${escapeHtml(w)}</div>`)
+                ].join('');
+            }
+        }
+
+        function submitConfigModal() {
+            if (!draftServer) return;
+            const cleanName = (draftServer.name || '').trim();
+            if (!cleanName) {
+                showToast('Vui lòng nhập Tên Server / Hostname!', 'error');
+                document.getElementById('fName').focus();
+                return;
+            }
+            draftServer.name = cleanName;
+
+            if (modalMode === 'create') {
+                servers.unshift(deepClone(draftServer));
+                activeServerId = draftServer.id;
+                showToast(`Đã tạo và lưu server "${draftServer.name}"!`, 'success');
+            } else {
+                const idx = servers.findIndex(s => s.id === activeServerId);
+                if (idx !== -1) {
+                    servers[idx] = deepClone(draftServer);
+                }
+                showToast(`Đã cập nhật cấu hình "${draftServer.name}"!`, 'success');
+            }
+
+            saveServersToStorage();
+            closeConfigModal();
+            selectServer(activeServerId);
+        }
+
+        /* ==========================================================================
+           7. 3-VIEW INTERACTIVE SVG CAD ENGINE (FRONT, INTERNAL, REAR)
+           ========================================================================== */
+        function hwInteractiveAttr(context, sectionId, category, name, specs, powerText) {
+            const clickAction = context === 'main'
+                ? `openConfigModal('edit', '${sectionId}')`
+                : `scrollToModalSection('${sectionId}')`;
+            return `class="hw-part" onmousemove="showHwTooltip(event, '${escapeAttr(category)}', '${escapeAttr(name)}', '${escapeAttr(specs)}', '${escapeAttr(powerText)}')" onmouseleave="hideHwTooltip()" onclick="${clickAction}"`;
+        }
+
+        function scrollToModalSection(sectionId) {
+            const el = document.getElementById(sectionId);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.remove('section-highlight');
+                void el.offsetWidth;
+                el.classList.add('section-highlight');
+            }
+        }
+
+        function renderServerCADSvg(srv, m, view, context) {
+            if (view === 'front') return buildFrontChassisSVG(srv, m, context);
+            if (view === 'rear') return buildRearIOChassisSVG(srv, m, context);
+            return buildInternalTopDownSVG(srv, m, context);
+        }
+
+        /* VIEW 1: FRONT CHASSIS VIEW (Drive Bays Color-Coded + Status LEDs + LCD Diagnostic) */
+        function buildFrontChassisSVG(srv, m, ctx) {
+            const totalBays = m.chassis.maxBays;
+            const cols = totalBays <= 8 ? 4 : (totalBays <= 12 ? 4 : 6);
+            const rows = Math.ceil(totalBays / cols);
+
+            const boxW = 700;
+            const chassisH = Math.max(175, rows * 44 + 62);
+            const gridX = 88;
+            const gridW = boxW - 186;
+            const cellW = (gridW - (cols - 1) * 8) / cols;
+            const cellH = 36;
+
+            let baysSvg = '';
+            for (let i = 0; i < totalBays; i++) {
+                const r = Math.floor(i / cols);
+                const c = i % cols;
+                const x = gridX + c * (cellW + 8);
+                const y = 34 + r * (cellH + 8);
+                const item = m.expandedDrives[i];
+
+                // Color coding: NVMe = Cyan, SSD = Emerald, HDD = Amber, Empty = Dark Slate
+                let fill = '#0b1120';
+                let stroke = '#334155';
+                let accent = '#1e293b';
+                let label = 'EMPTY BAY';
+                let sub = 'Trống';
+
+                if (item) {
+                    if (item.disk.type === 'NVMe') {
+                        fill = '#083344'; stroke = '#22d3ee'; accent = '#06b6d4';
+                    } else if (item.disk.type === 'SSD') {
+                        fill = '#064e3b'; stroke = '#34d399'; accent = '#10b981';
+                    } else {
+                        fill = '#451a03'; stroke = '#fbbf24'; accent = '#f59e0b';
+                    }
+                    label = `${item.disk.type} • ${item.raid}`;
+                    sub = item.disk.gb >= 1000 ? `${(item.disk.gb / 1000).toFixed(1)}TB` : `${item.disk.gb}GB`;
+                }
+
+                const attr = item
+                    ? hwInteractiveAttr(ctx, 'sec-storage', `STORAGE (${item.groupLabel})`, item.disk.name, `Cấu hình: ${item.raid} • Loại: ${item.disk.type}`, `${item.disk.watts}W/ổ`)
+                    : hwInteractiveAttr(ctx, 'sec-storage', 'KHAY Ổ CỨNG TRỐNG', `Bay #${i < 10 ? '0' + i : i} (Sẵn sàng lắp ổ)`, `Khung hỗ trợ tối đa ${totalBays} khay`, '0W');
+
+                baysSvg += `
+                    <g ${attr}>
+                        <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+                        <rect x="${x + 4}" y="${y + 5}" width="10" height="${cellH - 10}" rx="2" fill="${accent}"/>
+                        <text x="${x + 20}" y="${y + 15}" fill="${item ? '#ffffff' : '#64748b'}" font-size="8.5" font-weight="bold" font-family="monospace">BAY ${i < 10 ? '0' + i : i} (${sub})</text>
+                        <text x="${x + 20}" y="${y + 27}" fill="${item ? '#cbd5e1' : '#475569'}" font-size="7.5" font-family="monospace">${label}</text>
+                        ${item ? `<circle cx="${x + cellW - 9}" cy="${y + 11}" r="2.8" fill="#10b981" class="led-fast"/>` : ''}
+                    </g>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 ${boxW} ${chassisH}" class="w-full h-full max-h-[340px] select-none drop-shadow-2xl">
+                    <!-- Outer Rack Chassis -->
+                    <rect x="10" y="16" width="${boxW - 20}" height="${chassisH - 26}" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2.2"/>
+                    <!-- Left Rack Ear & Power Controls -->
+                    <rect x="18" y="28" width="58" height="${chassisH - 50}" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+                    <circle cx="47" cy="48" r="7" fill="#064e3b" stroke="#10b981" stroke-width="1.5"/>
+                    <circle cx="47" cy="48" r="3" fill="#10b981" class="led-blink"/>
+                    <text x="47" y="65" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">PWR / UID</text>
+                    <circle cx="38" cy="78" r="3" fill="#38bdf8" class="led-blink"/>
+                    <circle cx="56" cy="78" r="3" fill="${m.errors.length > 0 ? '#f43f5e' : '#10b981'}"/>
+                    <rect x="31" y="92" width="32" height="10" rx="1.5" fill="#090d16" stroke="#475569"/>
+                    <text x="47" y="112" text-anchor="middle" fill="#64748b" font-size="6.5" font-family="monospace">USB / VGA</text>
+
+                    <!-- Hot-Swap Drive Bays Grid -->
+                    ${baysSvg}
+
+                    <!-- Right Rack Ear & Diagnostic LCD Panel -->
+                    <rect x="${boxW - 88}" y="28" width="70" height="${chassisH - 50}" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+                    <rect x="${boxW - 80}" y="40" width="54" height="36" rx="3" fill="#022c22" stroke="#10b981" stroke-width="1"/>
+                    <text x="${boxW - 53}" y="54" text-anchor="middle" fill="#34d399" font-size="7.5" font-weight="bold" font-family="monospace">${escapeHtml(srv.name.slice(0, 10))}</text>
+                    <text x="${boxW - 53}" y="67" text-anchor="middle" fill="#a7f3d0" font-size="6.5" font-family="monospace">${m.totalWatts}W OK</text>
+                    <rect x="${boxW - 72}" y="88" width="38" height="18" rx="3" fill="#0891b2"/>
+                    <text x="${boxW - 53}" y="100" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="bold" font-family="monospace">${srv.formFactor}</text>
+
+                    <!-- Color Legend Bottom -->
+                    <g transform="translate(20, ${chassisH - 6})">
+                        <circle cx="6" cy="-4" r="3.5" fill="#22d3ee"/><text x="14" y="-1" fill="#94a3b8" font-size="8" font-family="monospace">NVMe</text>
+                        <circle cx="62" cy="-4" r="3.5" fill="#34d399"/><text x="70" y="-1" fill="#94a3b8" font-size="8" font-family="monospace">SATA SSD</text>
+                        <circle cx="136" cy="-4" r="3.5" fill="#fbbf24"/><text x="144" y="-1" fill="#94a3b8" font-size="8" font-family="monospace">SAS/SATA HDD</text>
+                        <circle cx="230" cy="-4" r="3.5" fill="#334155"/><text x="238" y="-1" fill="#94a3b8" font-size="8" font-family="monospace">Khay trống (${totalBays - m.usedBays})</text>
+                    </g>
+                </svg>
+            `;
+        }
+
+        /* VIEW 2: TOP-DOWN INTERNAL CHASSIS VIEW */
+        function buildInternalTopDownSVG(srv, m, ctx) {
+            const w = 700;
+            const h = 390;
+
+            // Left: Drive Backplane (x=22..96)
+            const totalBays = m.chassis.maxBays;
+            const bayAreaH = h - 52;
+            const bayH = Math.max(8, (bayAreaH - (totalBays - 1) * 2.5) / totalBays);
+            let baySvg = '';
+            for (let i = 0; i < totalBays; i++) {
+                const by = 28 + i * (bayH + 2.5);
+                const drv = m.expandedDrives[i];
+                let col = '#0f172a', stroke = '#1e293b';
+                if (drv) {
+                    col = drv.disk.type === 'NVMe' ? '#083344' : (drv.disk.type === 'SSD' ? '#064e3b' : '#451a03');
+                    stroke = drv.disk.type === 'NVMe' ? '#22d3ee' : (drv.disk.type === 'SSD' ? '#34d399' : '#fbbf24');
+                }
+                baySvg += `<rect x="22" y="${by}" width="72" height="${bayH}" rx="2" fill="${col}" stroke="${stroke}" stroke-width="1"/>`;
+            }
+
+            // Cooling Fan Wall (x=108..150)
+            const fanCount = m.chassis.fans;
+            const fanH = (h - 56 - (fanCount - 1) * 6) / fanCount;
+            let fansSvg = '';
+            for (let f = 0; f < fanCount; f++) {
+                const fy = 28 + f * (fanH + 6);
+                const cx = 129, cy = fy + fanH / 2, r = Math.min(16, fanH / 2 - 4);
+                fansSvg += `
+                    <g ${hwInteractiveAttr(ctx, 'sec-chassis', 'HỆ THỐNG TẢN NHIỆT', `High-Static Pressure Fan #${f + 1}`, 'Quạt làm mát hướng trục tốc độ cao', '12W')}>
+                        <rect x="108" y="${fy}" width="42" height="${fanH}" rx="4" fill="#172554" stroke="#3b82f6" stroke-width="1.2"/>
+                        <circle cx="${cx}" cy="${cy}" r="${r}" fill="#080c14" stroke="#60a5fa" stroke-width="1"/>
+                        <g class="fan-rotor">
+                            <line x1="${cx - r + 2}" y1="${cy}" x2="${cx + r - 2}" y2="${cy}" stroke="#22d3ee" stroke-width="2"/>
+                            <line x1="${cx}" y1="${cy - r + 2}" x2="${cx}" y2="${cy + r - 2}" stroke="#22d3ee" stroke-width="2"/>
+                        </g>
+                    </g>
+                `;
+            }
+
+            // Motherboard PCB (x=164..486)
+            const mbX = 164, mbW = 322, mbY = 26, mbH = h - 48;
+            const maxSockets = m.platform.maxSockets;
+            const totalSlots = m.totalBoardRamSlots;
+            const slotsPerSocket = Math.floor(totalSlots / maxSockets);
+
+            let cpuRamSvg = '';
+            for (let s = 0; s < maxSockets; s++) {
+                const socketY = maxSockets === 1 ? mbY + mbH * 0.5 : mbY + (s === 0 ? mbH * 0.28 : mbH * 0.72);
+                const socketX = mbX + mbW * 0.5;
+                const hasCpu = s < m.cpuCount;
+                const isSocketDisabled = (maxSockets === 2 && m.cpuCount === 1 && s === 1);
+
+                // RAM DIMM Slots around this CPU Socket
+                const half = Math.ceil(slotsPerSocket / 2);
+                for (let r = 0; r < slotsPerSocket; r++) {
+                    const globalIdx = s * slotsPerSocket + r;
+                    const isTop = r < half;
+                    const localIdx = isTop ? r : r - half;
+                    const ry = isTop
+                        ? socketY - 42 - localIdx * 6.5
+                        : socketY + 34 + localIdx * 6.5;
+
+                    let ramFill = '#0f172a';
+                    let ramStroke = '#334155';
+                    let ramDash = 'none';
+                    let ramTitle = `Khe RAM #${globalIdx + 1} (Trống)`;
+
+                    if (isSocketDisabled) {
+                        ramFill = '#1e1b2e';
+                        ramStroke = '#f43f5e';
+                        ramDash = '2,2';
+                        ramTitle = `Khe RAM #${globalIdx + 1} (Tạm khóa do chưa gắn CPU 2)`;
+                    } else if (globalIdx < m.ramQty) {
+                        ramFill = '#10b981';
+                        ramStroke = '#6ee7b7';
+                        ramTitle = `${m.ram.name} (Khe #${globalIdx + 1})`;
+                    }
+
+                    cpuRamSvg += `
+                        <rect x="${socketX - 65}" y="${ry}" width="130" height="4.2" rx="1"
+                            ${hwInteractiveAttr(ctx, 'sec-ram', 'BỘ NHỚ ECC RAM', ramTitle, `Tổng đã lắp: ${m.ramQty}/${m.availableRamSlots} khe khả dụng`, `${m.ram.watts}W/thanh`)}
+                            fill="${ramFill}" stroke="${ramStroke}" stroke-width="0.9" stroke-dasharray="${ramDash}"/>
+                    `;
+                }
+
+                // CPU Socket & Heatsink
+                const cpuAttr = hwInteractiveAttr(
+                    ctx, 'sec-cpu',
+                    hasCpu ? `CPU SOCKET #${s + 1}` : `CPU SOCKET #${s + 1} (TRỐNG)`,
+                    hasCpu ? m.cpu.name : 'Chưa lắp CPU trên Socket này',
+                    hasCpu ? `${m.cpu.cores} Cores / ${m.cpu.threads} Threads` : 'Bấm để thêm CPU thứ 2 mở khóa toàn bộ khe RAM',
+                    hasCpu ? `${m.cpu.watts}W` : '0W'
+                );
+
+                cpuRamSvg += `
+                    <g ${cpuAttr}>
+                        <rect x="${socketX - 42}" y="${socketY - 28}" width="84" height="56" rx="5"
+                            fill="${hasCpu ? '#0c4a6e' : '#0f172a'}"
+                            stroke="${hasCpu ? '#22d3ee' : '#475569'}" stroke-width="1.5" stroke-dasharray="${hasCpu ? 'none' : '4,3'}"/>
+                        ${hasCpu ? `
+                            <line x1="${socketX - 34}" y1="${socketY - 17}" x2="${socketX + 34}" y2="${socketY - 17}" stroke="#7dd3fc" stroke-width="1.5"/>
+                            <line x1="${socketX - 34}" y1="${socketY - 9}" x2="${socketX + 34}" y2="${socketY - 9}" stroke="#7dd3fc" stroke-width="1.5"/>
+                            <line x1="${socketX - 34}" y1="${socketY - 1}" x2="${socketX + 34}" y2="${socketY - 1}" stroke="#7dd3fc" stroke-width="1.5"/>
+                            <line x1="${socketX - 34}" y1="${socketY + 7}" x2="${socketX + 34}" y2="${socketY + 7}" stroke="#7dd3fc" stroke-width="1.5"/>
+                            <rect x="${socketX - 36}" y="${socketY + 14}" width="72" height="11" rx="2" fill="#0284c7"/>
+                            <text x="${socketX}" y="${socketY + 22}" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="bold" font-family="monospace">CPU ${s + 1} • ${m.cpu.cores}C</text>
+                        ` : `
+                            <text x="${socketX}" y="${socketY + 3}" text-anchor="middle" fill="#64748b" font-size="8.5" font-family="monospace">SOCKET ${s + 1} TRỐNG</text>
+                        `}
+                    </g>
+                `;
+            }
+
+            // Right Side: PCIe Risers (Top-Right) & Redundant PSUs (Bottom-Right)
+            const rearX = 500, rearW = 180;
+            const maxPcie = m.chassis.maxPcie;
+            const pcieH = Math.max(24, (215 - (maxPcie - 1) * 6) / maxPcie);
+            let pcieSvg = '';
+            for (let p = 0; p < maxPcie; p++) {
+                const py = 28 + p * (pcieH + 6);
+                const dev = m.pcieDevices[p];
+                let fill = '#0f172a', stroke = '#334155', badge = `PCIe Slot #${p + 1} (Trống)`;
+                if (dev) {
+                    if (dev.type === 'GPU') { fill = '#064e3b'; stroke = '#10b981'; badge = `GPU: ${dev.name.slice(0, 18)}`; }
+                    else if (dev.type === 'RAID') { fill = '#451a03'; stroke = '#f59e0b'; badge = `RAID/HBA: ${dev.name.slice(0, 14)}`; }
+                    else { fill = '#172554'; stroke = '#38bdf8'; badge = `NIC: ${dev.name.slice(0, 18)}`; }
+                }
+                const pAttr = dev
+                    ? hwInteractiveAttr(ctx, dev.section, `KHE MỞ RỘNG PCIe #${p + 1}`, dev.name, 'Card mở rộng PCI Express', `${dev.watts}W`)
+                    : hwInteractiveAttr(ctx, 'sec-pcie', `KHE PCIe #${p + 1} TRỐNG`, 'Sẵn sàng lắp NIC / RAID / GPU', `Tổng khe: ${maxPcie}`, '0W');
+
+                pcieSvg += `
+                    <g ${pAttr}>
+                        <rect x="${rearX}" y="${py}" width="${rearW}" height="${pcieH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.2" stroke-dasharray="${dev ? 'none' : '3,2'}"/>
+                        <text x="${rearX + 10}" y="${py + pcieH / 2 + 3}" fill="${dev ? '#ffffff' : '#64748b'}" font-size="8" font-weight="bold" font-family="monospace">${escapeHtml(badge)}</text>
+                    </g>
+                `;
+            }
+
+            // PSU Bays (Bottom Right)
+            let psuSvg = '';
+            for (let u = 0; u < 2; u++) {
+                const uy = 264 + u * 54;
+                const isInstalled = u < m.psuCount;
+                const psuAttr = hwInteractiveAttr(ctx, 'sec-psu', `NGUỒN PSU BAY ${u + 1}`, isInstalled ? m.psu.name : 'Khay nguồn dự phòng trống', m.psuCount === 2 ? 'Chế độ 1+1 Redundant' : 'Chế độ Single PSU', isInstalled ? `${m.psu.watts}W` : '0W');
+                psuSvg += `
+                    <g ${psuAttr}>
+                        <rect x="${rearX}" y="${uy}" width="${rearW}" height="46" rx="4" fill="${isInstalled ? '#1e293b' : '#0f172a'}" stroke="${isInstalled ? '#10b981' : '#334155'}" stroke-width="1.4"/>
+                        <text x="${rearX + 12}" y="${uy + 19}" fill="${isInstalled ? '#ffffff' : '#64748b'}" font-size="8.5" font-weight="bold" font-family="monospace">PSU ${u + 1}: ${isInstalled ? m.psu.watts + 'W' : 'TRỐNG'}</text>
+                        <text x="${rearX + 12}" y="${uy + 33}" fill="${isInstalled ? '#34d399' : '#475569'}" font-size="7.5" font-family="monospace">${isInstalled ? '● ACTIVE / PLATINUM' : '○ CHƯA LẮP MODULE'}</text>
+                        ${isInstalled ? `<circle cx="${rearX + rearW - 14}" cy="${uy + 23}" r="4" fill="#10b981" class="led-blink"/>` : ''}
+                    </g>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 ${w} ${h}" class="w-full h-full max-h-[360px] select-none drop-shadow-2xl">
+                    <rect x="8" y="8" width="${w - 16}" height="${h - 16}" rx="8" fill="#090d16" stroke="#334155" stroke-width="2.2"/>
+                    <text x="58" y="20" text-anchor="middle" fill="#64748b" font-size="7.5" font-family="monospace">BAYS (${m.usedBays}/${totalBays})</text>
+                    <text x="129" y="20" text-anchor="middle" fill="#64748b" font-size="7.5" font-family="monospace">FAN WALL</text>
+                    <text x="${mbX + mbW / 2}" y="20" text-anchor="middle" fill="#22d3ee" font-size="7.5" font-family="monospace">MAINBOARD (${m.ramQty}/${m.availableRamSlots} DIMM KHẢ DỤNG)</text>
+                    <text x="${rearX + rearW / 2}" y="20" text-anchor="middle" fill="#64748b" font-size="7.5" font-family="monospace">PCIe SLOTS &amp; PSU</text>
+
+                    <g ${hwInteractiveAttr(ctx, 'sec-storage', 'KHAY Ổ CỨNG MẶT TRƯỚC', `${m.usedBays} / ${totalBays} khay đã gắn ổ`, `Tổng Raw: ${(m.rawStorageGB/1000).toFixed(1)}TB • Usable: ${(m.usableStorageGB/1000).toFixed(1)}TB`, 'Storage')}>
+                        ${baySvg}
+                    </g>
+                    ${fansSvg}
+
+                    <rect x="${mbX}" y="${mbY}" width="${mbW}" height="${mbH}" rx="6" fill="#051e18" stroke="#065f46" stroke-width="1.5"/>
+                    ${cpuRamSvg}
+                    ${pcieSvg}
+                    ${psuSvg}
+                </svg>
+            `;
+        }
+
+        /* VIEW 3: REAR I/O, NETWORK PORTS & REDUNDANT PSU VIEW */
+        function buildRearIOChassisSVG(srv, m, ctx) {
+            const w = 700;
+            const h = 230;
+
+            // Left: PSU Bays (x=22..210)
+            let psuRearSvg = '';
+            for (let i = 0; i < 2; i++) {
+                const px = 22 + i * 96;
+                const installed = i < m.psuCount;
+                psuRearSvg += `
+                    <g ${hwInteractiveAttr(ctx, 'sec-psu', `CỔNG NGUỒN PSU #${i + 1}`, installed ? m.psu.name : 'Khay nguồn trống', installed ? 'Cổng nguồn AC IEC C14 + Quạt tản nhiệt PSU' : 'Chưa lắp PSU', installed ? `${m.psu.watts}W` : '0W')}>
+                        <rect x="${px}" y="38" width="88" height="156" rx="5" fill="${installed ? '#1e293b' : '#0f172a'}" stroke="${installed ? '#10b981' : '#334155'}" stroke-width="1.5"/>
+                        <rect x="${px + 18}" y="58" width="52" height="34" rx="3" fill="#080c14" stroke="#475569"/>
+                        <line x1="${px + 32}" y1="68" x2="${px + 32}" y2="82" stroke="#94a3b8" stroke-width="2"/>
+                        <line x1="${px + 44}" y1="66" x2="${px + 44}" y2="80" stroke="#94a3b8" stroke-width="2"/>
+                        <line x1="${px + 56}" y1="68" x2="${px + 56}" y2="82" stroke="#94a3b8" stroke-width="2"/>
+                        <text x="${px + 44}" y="122" text-anchor="middle" fill="${installed ? '#ffffff' : '#64748b'}" font-size="9" font-weight="bold" font-family="monospace">PSU ${i + 1}</text>
+                        <text x="${px + 44}" y="138" text-anchor="middle" fill="${installed ? '#34d399' : '#475569'}" font-size="8" font-family="monospace">${installed ? m.psu.watts + 'W AC' : 'EMPTY'}</text>
+                        ${installed ? `<circle cx="${px + 44}" cy="162" r="5" fill="#10b981" class="led-blink"/>` : ''}
+                    </g>
+                `;
+            }
+
+            // Center: Onboard I/O, IPMI & OCP 3.0 Mezzanine (x=224..415)
+            const hasIpmi = m.nicDetails.some(n => n.nic.portType === 'IPMI');
+            const hasOcp = m.nicDetails.some(n => n.nic.id === 'nic-ocp-10g');
+
+            const centerRearSvg = `
+                <g ${hwInteractiveAttr(ctx, 'sec-nic', 'ONBOARD I/O & QUẢN TRỊ IPMI', 'Cổng quản trị từ xa & mạng tích hợp', `${hasIpmi ? 'Có Dedicated IPMI/iDRAC/iLO' : 'Onboard RJ45 & VGA/USB'}`, 'Onboard')}>
+                    <rect x="224" y="38" width="188" height="156" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1.3"/>
+                    <!-- IPMI Port -->
+                    <rect x="236" y="54" width="36" height="28" rx="3" fill="${hasIpmi ? '#064e3b' : '#1e293b'}" stroke="${hasIpmi ? '#10b981' : '#475569'}"/>
+                    <text x="254" y="94" text-anchor="middle" fill="${hasIpmi ? '#34d399' : '#64748b'}" font-size="7.5" font-weight="bold" font-family="monospace">IPMI 1G</text>
+                    <!-- Onboard Dual 1GbE -->
+                    <rect x="284" y="54" width="32" height="28" rx="3" fill="#172554" stroke="#38bdf8"/>
+                    <rect x="322" y="54" width="32" height="28" rx="3" fill="#172554" stroke="#38bdf8"/>
+                    <text x="318" y="94" text-anchor="middle" fill="#7dd3fc" font-size="7.5" font-family="monospace">ONBOARD 1GbE</text>
+                    <!-- VGA & USB -->
+                    <rect x="364" y="54" width="36" height="28" rx="3" fill="#1e293b" stroke="#64748b"/>
+                    <text x="382" y="94" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">VGA/USB</text>
+
+                    <!-- OCP 3.0 NIC Slot -->
+                    <rect x="236" y="116" width="164" height="62" rx="4" fill="${hasOcp ? '#083344' : '#090d16'}" stroke="${hasOcp ? '#22d3ee' : '#334155'}" stroke-dasharray="${hasOcp ? 'none' : '3,2'}"/>
+                    <text x="318" y="142" text-anchor="middle" fill="${hasOcp ? '#22d3ee' : '#64748b'}" font-size="8" font-weight="bold" font-family="monospace">
+                        ${hasOcp ? 'OCP 3.0: DUAL 10GbE SFP+' : 'KHE OCP 3.0 MEZZANINE TRỐNG'}
+                    </text>
+                    ${hasOcp ? `
+                        <rect x="276" y="152" width="34" height="16" rx="2" fill="#090d16" stroke="#22d3ee"/>
+                        <rect x="324" y="152" width="34" height="16" rx="2" fill="#090d16" stroke="#22d3ee"/>
+                    ` : ''}
+                </g>
+            `;
+
+            // Right: PCIe Expansion Brackets (x=426..678)
+            const maxPcie = Math.min(4, m.chassis.maxPcie);
+            const slotW = (252 - (maxPcie - 1) * 6) / maxPcie;
+            let rearPcieSvg = '';
+            for (let p = 0; p < maxPcie; p++) {
+                const sx = 426 + p * (slotW + 6);
+                const dev = m.pcieDevices[p];
+                let fill = '#0f172a', stroke = '#334155', label = `SLOT ${p + 1}`;
+                if (dev) {
+                    if (dev.type === 'NIC') { fill = '#172554'; stroke = '#38bdf8'; label = 'NIC'; }
+                    else if (dev.type === 'GPU') { fill = '#064e3b'; stroke = '#10b981'; label = 'GPU'; }
+                    else { fill = '#451a03'; stroke = '#f59e0b'; label = 'RAID'; }
+                }
+                const attr = dev
+                    ? hwInteractiveAttr(ctx, dev.section, `REAR BRACKET SLOT #${p + 1}`, dev.name, 'Cổng kết nối phía sau', `${dev.watts}W`)
+                    : hwInteractiveAttr(ctx, 'sec-pcie', `KHE PCIe #${p + 1} TRỐNG`, 'Nắp che khe PCIe', 'Chưa lắp card mở rộng', '0W');
+
+                rearPcieSvg += `
+                    <g ${attr}>
+                        <rect x="${sx}" y="38" width="${slotW}" height="156" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+                        ${dev && dev.type === 'NIC' ? `
+                            <rect x="${sx + 10}" y="58" width="${slotW - 20}" height="24" rx="2" fill="#080c14" stroke="#22d3ee"/>
+                            <rect x="${sx + 10}" y="90" width="${slotW - 20}" height="24" rx="2" fill="#080c14" stroke="#22d3ee"/>
+                        ` : ''}
+                        <text x="${sx + slotW / 2}" y="148" text-anchor="middle" fill="${dev ? '#ffffff' : '#64748b'}" font-size="8" font-weight="bold" font-family="monospace">${label}</text>
+                        <text x="${sx + slotW / 2}" y="164" text-anchor="middle" fill="${dev ? '#94a3b8' : '#475569'}" font-size="6.5" font-family="monospace">${dev ? 'ACTIVE' : 'EMPTY'}</text>
+                    </g>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 ${w} ${h}" class="w-full h-full max-h-[280px] select-none drop-shadow-2xl">
+                    <rect x="8" y="10" width="${w - 16}" height="${h - 20}" rx="8" fill="#090d16" stroke="#334155" stroke-width="2.2"/>
+                    <text x="116" y="28" text-anchor="middle" fill="#10b981" font-size="8" font-weight="bold" font-family="monospace">REDUNDANT PSU BAYS</text>
+                    <text x="318" y="28" text-anchor="middle" fill="#38bdf8" font-size="8" font-weight="bold" font-family="monospace">IPMI / ONBOARD / OCP 3.0</text>
+                    <text x="552" y="28" text-anchor="middle" fill="#cbd5e1" font-size="8" font-weight="bold" font-family="monospace">PCIe REAR I/O BRACKETS</text>
+                    ${psuRearSvg}
+                    ${centerRearSvg}
+                    ${rearPcieSvg}
+                </svg>
+            `;
+        }
+
+        /* ==========================================================================
+           8. CLONE, DELETE, COPY BOM, IMPORT/EXPORT JSON & TOOLTIP
+           ========================================================================== */
+        function cloneActiveServer() {
+            const srv = servers.find(s => s.id === activeServerId);
+            if (!srv) return;
+            const copy = deepClone(srv);
+            copy.id = genId('srv');
+            copy.name = `${srv.name}-COPY`;
+            servers.unshift(copy);
+            saveServersToStorage();
+            selectServer(copy.id);
+            showToast(`Đã nhân bản server "${srv.name}"`, 'success');
+        }
+
+        function confirmDeleteActiveServer() {
+            const srv = servers.find(s => s.id === activeServerId);
+            if (!srv) return;
+            openConfirmDialog(
+                'Xoá cấu hình Server',
+                `Bạn có chắc chắn muốn xoá "${srv.name}" khỏi hệ thống?`,
+                () => {
+                    servers = servers.filter(s => s.id !== srv.id);
+                    saveServersToStorage();
+                    if (servers.length > 0) {
+                        selectServer(servers[0].id);
+                    } else {
+                        servers = getDefaultServers();
+                        saveServersToStorage();
+                        selectServer(servers[0].id);
+                    }
+                    showToast(`Đã xoá "${srv.name}"`, 'info');
+                }
+            );
+        }
+
+        function confirmResetDefaults() {
+            openConfirmDialog(
+                'Khôi phục 3 Server mẫu',
+                'Khôi phục 3 cấu hình mẫu thực tế (PVE-CLUSTER-01, SQL-CORE-DB01, TRUENAS-VAULT-01)?',
+                () => {
+                    servers = getDefaultServers();
+                    saveServersToStorage();
+                    selectServer(servers[0].id);
+                    showToast('Đã khôi phục 3 cấu hình mẫu.', 'success');
+                }
+            );
+        }
+
+        function copyActiveBOM() {
+            const srv = servers.find(s => s.id === activeServerId);
+            if (!srv) return;
+            const m = computeServerAnalytics(srv);
+            const lines = [
+                `====================================================`,
+                `CẤU HÌNH PHẦN CỨNG SERVER: ${srv.name}`,
+                `Vai trò: ${srv.role} | Chassis: ${srv.formFactor} (${srv.platform})`,
+                `Asset Tag: ${srv.assetTag || 'N/A'}`,
+                `====================================================`,
+                `- CPU: ${m.cpuCount}x ${m.cpu.name} (${m.totalCores}C/${m.totalThreads}T)`,
+                `- RAM: ${m.ramQty}x ${m.ram.name} = ${m.totalRamGB}GB (${m.ramQty}/${m.availableRamSlots} khe)`,
+                `- Storage: ${(m.rawStorageGB/1000).toFixed(2)}TB Raw / ${(m.usableStorageGB/1000).toFixed(2)}TB Usable (${m.usedBays}/${m.chassis.maxBays} khay)`,
+                `- Network: ${m.totalNetPorts} cổng (${m.totalBandwidthGbps} Gbps)`,
+                `- Storage Ctrl: ${m.raidCtrl.name}`,
+                `- GPU: ${m.gpuQty > 0 ? m.gpuQty + 'x ' + m.gpu.name : 'Không'}`,
+                `- PSU: ${m.psuCount}x ${m.psu.name} (Tiêu thụ ước tính: ${m.totalWatts}W / ${m.totalPsuWatts}W)`,
+                `- Dự toán chi phí: ${formatVND(m.totalCost)}`,
+                `====================================================`
+            ];
+            const ta = document.createElement('textarea');
+            ta.value = lines.join('\n');
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Đã sao chép Bảng Kê Cấu Hình (BOM) vào Clipboard!', 'success');
+            } catch (e) {
+                showToast('Không thể sao chép tự động.', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(servers, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `serverforge-configs-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Đã xuất ${servers.length} cấu hình ra tệp JSON`, 'success');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data) && data.length > 0 && data[0].formFactor) {
+                        servers = data;
+                        saveServersToStorage();
+                        selectServer(servers[0].id);
+                        showToast(`Đã nhập thành công ${data.length} cấu hình server!`, 'success');
+                    } else {
+                        showToast('Tệp JSON không đúng cấu trúc ServerForge v3.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Lỗi đọc tệp JSON.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function showHwTooltip(event, category, name, specs, powerText) {
+            const tt = document.getElementById('hwTooltip');
+            document.getElementById('ttCategory').textContent = category;
+            document.getElementById('ttName').textContent = name;
+            document.getElementById('ttSpecs').textContent = specs;
+            document.getElementById('ttPower').textContent = powerText;
+            tt.classList.remove('hidden');
+
+            const x = Math.min(window.innerWidth - 280, event.clientX + 14);
+            const y = Math.min(window.innerHeight - 130, event.clientY + 14);
+            tt.style.left = `${x}px`;
+            tt.style.top = `${y}px`;
+        }
+
+        function hideHwTooltip() {
+            document.getElementById('hwTooltip').classList.add('hidden');
+        }
+
+        let confirmAction = null;
+        function openConfirmDialog(title, message, callback) {
+            document.getElementById('confirmDialogTitle').textContent = title;
+            document.getElementById('confirmDialogMessage').textContent = message;
+            confirmAction = callback;
+            document.getElementById('confirmDialogModal').classList.remove('hidden');
+        }
+        function closeConfirmDialog() {
+            document.getElementById('confirmDialogModal').classList.add('hidden');
+            confirmAction = null;
+        }
+        document.getElementById('confirmDialogYesBtn').addEventListener('click', () => {
+            if (typeof confirmAction === 'function') confirmAction();
+            closeConfirmDialog();
+        });
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-slate-900 border-emerald-500/60 text-emerald-300',
+                error: 'bg-slate-900 border-rose-500/60 text-rose-300',
+                info: 'bg-slate-900 border-cyan-500/60 text-cyan-300'
+            };
+            toast.className = `pointer-events-auto border ${styles[type] || styles.info} px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium transition-all duration-300 toast-enter`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('toast-enter');
+                toast.classList.add('toast-active');
+            });
+            setTimeout(() => {
+                toast.classList.remove('toast-active');
+                toast.classList.add('toast-enter');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function escapeAttr(str) {
+            return escapeHtml(str).replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+</html>
